@@ -51,6 +51,7 @@ Look at `Assignment::$reason` and `$source`:
 |---|---|
 | `fallback_disabled` | The experiment is off |
 | `fallback_targeting_mismatch` | Targeting does not match. Check the type first: `1`, `1.0` and `"1"` are different |
+| `fallback_no_subject` | There is nobody to remember: no consent to cookies. Nothing is recorded |
 | `forced` | An override was passed |
 | `assigned` + `computed` | Drawn from the salt, the subject and the weights |
 | `assigned` + `store` | Kept from an earlier request of the same allocation |

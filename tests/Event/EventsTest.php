@@ -111,6 +111,10 @@ final class EventsTest
         $value = new ConversionValue(minor: 1, currency: 'EUR');
 
         yield 'exposure without an id' => [static fn(): mixed => Events::exposure(''), 'Event id must not be empty'];
+        yield 'exposure of nobody' => [
+            static fn(): mixed => Events::exposure('exposure-1', Events::assignment(subjectId: null)),
+            'An assignment without a subject is not an exposure',
+        ];
         yield 'conversion without an id' => [static fn(): mixed => Events::conversion(''), 'Event id must not be empty'];
         yield 'refund without an id' => [static fn(): mixed => Events::refund(''), 'Event id must not be empty'];
         yield 'conversion without a goal' => [

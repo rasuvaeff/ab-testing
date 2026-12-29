@@ -81,13 +81,13 @@ resolved for a prefetch or for a branch nobody saw is not an exposure.
 
 | Method of `AbTesting` | What it does |
 |---|---|
-| `assign($experiment, $subjectId, $context, $forcedVariant)` | The variant. Throws `UnknownExperimentException` |
+| `assign($experiment, $subjectId, $context, $forcedVariant)` | The variant. Throws `UnknownExperimentException`. Subject `null`: the fallback, nothing is recorded |
 | `tryAssign(…)` | The same, `null` when the experiment does not exist: a page may outlive it |
 | `expose($assignment)` | Records that the variant was shown; `null` when nothing was recorded |
 | `convert($source, $goal, $key, $value, $context, $occurredAt)` | Records a goal for an assignment, an exposure or a receipt |
 | `refund($conversionKey, $refundKey, $value, $occurredAt)` | Records money given back |
 | `scoped($store)` | A copy for one request: a repeated exposure is recorded once |
-| `experiments()` | The `ExperimentRegistry` |
+| `experiments()`, `store()` | The `ExperimentRegistry` and the store it was given |
 
 ### Experiments
 
@@ -159,6 +159,11 @@ A device is a property of the request, not of the person: a signed-in user gets
 the variant on the phone and the fallback on the laptop. For such an experiment
 make the browser the subject.
 
+When there is nobody to remember — a visitor did not allow cookies — pass `null`
+as the subject. They see the fallback variant on every page and nothing is
+recorded. A random id instead would change the variant on every page and count
+every page view as a new participant.
+
 ### Sticky variants
 
 Without a store the variant depends on the weights, so a change from 50/50 to
@@ -173,7 +178,9 @@ place:
 | The experiment is switched off, or targeting stops matching | Fallback; the variant is back when the experiment is |
 
 Stores: `CookieAssignmentStore` in `ab-testing-web`, a database one in
-`yii3-ab-testing-db`, `InMemoryAssignmentStore` for tests and scripts.
+`yii3-ab-testing-db`, `InMemoryAssignmentStore` for tests and scripts. A
+`TransferableAssignmentStore` can also hand the variants of a visitor to the
+user they sign in as.
 
 `Assignment::$source` says where the variant came from: `computed`, `store`, or
 `carried_over` — drawn under other weights and kept. A report counts the first
@@ -240,7 +247,7 @@ $abTesting = $shared->scoped($storeOfThisRequest); // or scoped() to keep the sh
 | `AbTesting` | Entry point |
 | `Experiment`, `ExperimentProvider`, `ConfigExperimentProvider`, `ExperimentRegistry` | Definitions and where they come from |
 | `Assignment`, `DecisionReason`, `AssignmentSource` | The variant and why |
-| `AssignmentResolver`, `AssignmentStore`, `StoredAssignment`, `InMemoryAssignmentStore` | The decision and what keeps it |
+| `AssignmentResolver`, `AssignmentStore`, `TransferableAssignmentStore`, `StoredAssignment`, `InMemoryAssignmentStore` | The decision and what keeps it |
 | `AssignmentContext`, `DimensionAllowList` | What targeting sees and what analytics may store |
 | `Targeting\TargetingRule`, `Targeting\RuleParser`, `Targeting\RuleDecoder` | Rules and their records |
 | `Targeting\AttributeRule`, `Targeting\InRule`, `Targeting\NotRule`, `Targeting\AndRule`, `Targeting\OrRule`, `Targeting\EnvironmentRule` | Built-in rules |

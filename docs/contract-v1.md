@@ -84,6 +84,7 @@ experiment off and on again continues the same allocation.
 | `forced` | an explicit override, such as QA |
 | `fallback_disabled` | the experiment is off |
 | `fallback_targeting_mismatch` | targeting does not match the context |
+| `fallback_no_subject` | there is nobody to remember; never recorded |
 
 | `assignment_source` | Meaning |
 |---|---|
@@ -93,7 +94,7 @@ experiment off and on again continues the same allocation.
 
 A switched-off experiment answers with the fallback variant before anything
 else is looked at, a forced variant included. A forced variant skips targeting
-and the store.
+and the store. Nothing is recorded for an assignment without a subject.
 
 A stored variant is kept while the experiment is on, targeting matches, the
 variant still exists with a weight above zero, and the salt is the one it was

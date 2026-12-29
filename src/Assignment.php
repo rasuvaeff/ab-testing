@@ -14,7 +14,8 @@ final readonly class Assignment
     /**
      * @param non-empty-string $experiment
      * @param non-empty-string $variant
-     * @param non-empty-string $subjectId
+     * @param non-empty-string|null $subjectId null when there is nobody to remember; such an
+     *     assignment is never recorded
      * @param non-empty-string $allocationId {@see Experiment::$allocationId}
      * @param int<0, max> $variantWeight weight of the variant when the decision was made
      * @param positive-int $totalWeight sum of the weights at that moment
@@ -22,7 +23,7 @@ final readonly class Assignment
     public function __construct(
         public string $experiment,
         public string $variant,
-        public string $subjectId,
+        public ?string $subjectId,
         public DecisionReason $reason,
         public AssignmentSource $source,
         public string $allocationId,
@@ -37,7 +38,8 @@ final readonly class Assignment
     }
 
     /**
-     * The subject takes no part: the experiment is off or targeting does not match.
+     * The subject takes no part: the experiment is off, targeting does not match,
+     * or there is no subject.
      */
     public function isFallback(): bool
     {

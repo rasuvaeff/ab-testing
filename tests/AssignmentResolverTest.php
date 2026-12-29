@@ -262,6 +262,26 @@ final class AssignmentResolverTest
         Assert::false($this->resolver($this->experiment(targeting: new NotRule($rule)))->assign('checkout', 'user-1')->isFallback());
     }
 
+    public function givesTheFallbackWhenThereIsNobodyToRemember(): void
+    {
+        $assignment = $this->resolver($this->experiment(['a' => 0, 'b' => 1]), $this->untouchableStore())
+            ->assign('checkout', subjectId: null);
+
+        Assert::same($assignment->variant, 'a');
+        Assert::same($assignment->reason, DecisionReason::FallbackNoSubject);
+        Assert::null($assignment->subjectId);
+    }
+
+    public function namesTheReasonThatComesFirstWithoutASubjectToo(): void
+    {
+        $off = $this->experiment(enabled: false);
+        $closed = $this->experiment(targeting: new AttributeRule('country', 'DE'));
+
+        Assert::same($this->resolver($off)->assign('checkout', subjectId: null)->reason, DecisionReason::FallbackDisabled);
+        Assert::same($this->resolver($closed)->assign('checkout', subjectId: null)->reason, DecisionReason::FallbackTargetingMismatch);
+        Assert::same($this->resolver($closed)->assign('checkout', subjectId: null, forcedVariant: 'b')->variant, 'b');
+    }
+
     private function experiment(
         array $variants = ['a' => 50, 'b' => 50],
         bool $enabled = true,

@@ -9,7 +9,7 @@ namespace Rasuvaeff\AbTesting;
  *
  * @api
  */
-final class InMemoryAssignmentStore implements AssignmentStore
+final class InMemoryAssignmentStore implements TransferableAssignmentStore
 {
     /** @var array<string, array<string, StoredAssignment>> */
     private array $assignments = [];
@@ -24,5 +24,15 @@ final class InMemoryAssignmentStore implements AssignmentStore
     public function put(string $experiment, string $subjectId, StoredAssignment $assignment): void
     {
         $this->assignments[$experiment][$subjectId] = $assignment;
+    }
+
+    #[\Override]
+    public function transfer(string $from, string $to): void
+    {
+        foreach ($this->assignments as $experiment => $subjects) {
+            if (isset($subjects[$from])) {
+                $this->assignments[$experiment][$to] ??= $subjects[$from];
+            }
+        }
     }
 }

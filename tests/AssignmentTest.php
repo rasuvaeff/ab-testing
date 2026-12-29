@@ -36,5 +36,6 @@ final class AssignmentTest
         yield 'forced' => [DecisionReason::Forced, false];
         yield 'disabled' => [DecisionReason::FallbackDisabled, true];
         yield 'targeting mismatch' => [DecisionReason::FallbackTargetingMismatch, true];
+        yield 'no subject' => [DecisionReason::FallbackNoSubject, true];
     }
 }

@@ -88,9 +88,17 @@ final readonly class AbTesting
         return $this->registry;
     }
 
+    public function store(): ?AssignmentStore
+    {
+        return $this->store;
+    }
+
     /**
      * The variant for the subject. Records nothing.
      *
+     * @param ?string $subjectId stable for a person or a browser. Null when there is nobody to
+     *     remember, such as a visitor who did not allow cookies: the fallback variant, and
+     *     nothing is recorded for it
      * @param ?string $forcedVariant for QA: skips targeting and the store, stays out of
      *     the reports, and has no effect on an experiment that is switched off
      *
@@ -99,7 +107,7 @@ final readonly class AbTesting
      */
     public function assign(
         string $experiment,
-        string $subjectId,
+        ?string $subjectId,
         ?AssignmentContext $context = null,
         ?string $forcedVariant = null,
     ): Assignment {
@@ -111,7 +119,7 @@ final readonly class AbTesting
      */
     public function tryAssign(
         string $experiment,
-        string $subjectId,
+        ?string $subjectId,
         ?AssignmentContext $context = null,
         ?string $forcedVariant = null,
     ): ?Assignment {
@@ -128,6 +136,10 @@ final readonly class AbTesting
      */
     public function expose(Assignment $assignment): ?ExposureEvent
     {
+        if ($assignment->subjectId === null) {
+            return null;
+        }
+
         return $this->tracker->trackExposure(new ExposureEvent(
             eventId: $this->eventIds->generate(),
             occurredAt: $this->clock->now(),
@@ -148,6 +160,8 @@ final readonly class AbTesting
      * @param ?AssignmentContext $context of the request the goal was reached in; by default
      *     the one the source knows
      * @param ?DateTimeImmutable $occurredAt null is now
+     *
+     * @return ?ConversionEvent null for an assignment without a subject: nothing was recorded
      */
     public function convert(
         Assignment|ExposureEvent|AssignmentReceipt $source,
@@ -156,10 +170,16 @@ final readonly class AbTesting
         ?ConversionValue $value = null,
         ?AssignmentContext $context = null,
         ?DateTimeImmutable $occurredAt = null,
-    ): ConversionEvent {
+    ): ?ConversionEvent {
         // checked before the id is derived from them
         $goal = Text::require($goal, 'Goal', Text::MAX_NAME_BYTES);
         $key = $key === null ? null : Text::require($key, 'Conversion key');
+
+        $subjectId = $source->subjectId;
+
+        if ($subjectId === null) {
+            return null;
+        }
 
         if ($source instanceof Assignment) {
             $context ??= $source->context;
@@ -180,7 +200,7 @@ final readonly class AbTesting
             occurredAt: $occurredAt ?? $this->clock->now(),
             experiment: $source->experiment,
             variant: $source->variant,
-            subjectId: $source->subjectId,
+            subjectId: $subjectId,
             goal: $goal,
             reason: $source->reason,
             source: $source->source,

@@ -100,13 +100,27 @@ final class AbTestingTest
         Assert::same($event->dimensions, ['country' => 'DE']);
     }
 
+    public function nothingIsRecordedWithoutASubject(): void
+    {
+        $abTesting = $this->abTesting();
+
+        foreach ([$abTesting->assign('checkout', subjectId: null), $abTesting->tryAssign('checkout', subjectId: null, forcedVariant: 'green')] as $assignment) {
+            Assert::notNull($assignment);
+            Assert::null($abTesting->expose($assignment));
+            Assert::null($abTesting->convert($assignment, 'purchase', key: 'order-1'));
+        }
+
+        Assert::same($this->tracker->exposures, []);
+        Assert::same($this->tracker->conversions, []);
+    }
+
     public function withoutATrackerNothingIsRecordedAndThereIsNoReceipt(): void
     {
         $abTesting = new AbTesting(experiments: new ConfigExperimentProvider(self::EXPERIMENTS));
         $assignment = $abTesting->assign('checkout', 'user-1');
 
         Assert::null($abTesting->expose($assignment));
-        Assert::null($abTesting->convert($assignment, 'purchase')->exposureEventId);
+        Assert::null($abTesting->convert($assignment, 'purchase')?->exposureEventId);
     }
 
     public function makesItsOwnClockAndIds(): void
@@ -130,7 +144,7 @@ final class AbTestingTest
         $event = $abTesting->convert($assignment, 'signup');
 
         Assert::same($this->tracker->conversions, [$event]);
-        Assert::same($event->eventId, 'id-1');
+        Assert::same($event?->eventId, 'id-1');
         Assert::same($event->occurredAt->format('Y-m-d H:i:s.u'), '2026-12-29 10:20:30.123000');
         Assert::same($event->experiment, 'checkout');
         Assert::same($event->variant, $assignment->variant);
@@ -157,13 +171,13 @@ final class AbTestingTest
 
         $event = $abTesting->convert($exposure, 'signup');
 
-        Assert::same($event->exposureEventId, 'id-1');
+        Assert::same($event?->exposureEventId, 'id-1');
         Assert::same($event->environment, 'production');
         Assert::same($event->dimensions, ['country' => 'DE']);
 
         $elsewhere = $abTesting->convert($exposure, 'signup', context: new AssignmentContext(attributes: ['country' => 'AT']));
 
-        Assert::same($elsewhere->environment, '');
+        Assert::same($elsewhere?->environment, '');
         Assert::same($elsewhere->dimensions, ['country' => 'AT']);
     }
 
@@ -176,12 +190,12 @@ final class AbTestingTest
             context: new AssignmentContext(environment: 'worker', attributes: ['country' => 'AT']),
         );
 
-        Assert::same($event->exposureEventId, 'exposure-9');
+        Assert::same($event?->exposureEventId, 'exposure-9');
         Assert::same($event->variant, 'green');
         Assert::same($event->subjectId, 'user-1');
         Assert::same($event->environment, 'worker');
         Assert::same($event->dimensions, ['country' => 'AT']);
-        Assert::same($this->abTesting()->convert($receipt, 'purchase')->environment, '');
+        Assert::same($this->abTesting()->convert($receipt, 'purchase')?->environment, '');
     }
 
     public function theContextOfTheConversionWinsOverTheOneOfTheAssignment(): void
@@ -189,7 +203,7 @@ final class AbTestingTest
         $assignment = Events::assignment(context: new AssignmentContext(environment: 'web'));
         $event = $this->abTesting()->convert($assignment, 'signup', context: new AssignmentContext(environment: 'worker'));
 
-        Assert::same($event->environment, 'worker');
+        Assert::same($event?->environment, 'worker');
     }
 
     /**
@@ -197,14 +211,14 @@ final class AbTestingTest
      */
     public function repeatedConversionIsTheSameEvent(): void
     {
-        $order = fn(string $key = 'order-1', string $goal = 'purchase', string $experiment = 'checkout'): string
+        $order = fn(string $key = 'order-1', string $goal = 'purchase', string $experiment = 'checkout'): ?string
             => $this->abTesting()->convert(
                 source: Events::assignment(experiment: $experiment),
                 goal: $goal,
                 key: $key,
                 value: new ConversionValue(minor: 129_900, currency: 'RUB'),
                 occurredAt: new DateTimeImmutable('2026-01-02 UTC'),
-            )->eventId;
+            )?->eventId;
 
         Assert::same($order(), $order());
         Assert::equals($this->tracker->conversions[0], $this->tracker->conversions[1]);
@@ -310,6 +324,11 @@ final class AbTestingTest
         $shared = new InMemoryAssignmentStore();
         $own = new InMemoryAssignmentStore();
         $abTesting = $this->abTesting(store: $shared);
+
+        Assert::same($abTesting->store(), $shared);
+        Assert::same($abTesting->scoped()->store(), $shared);
+        Assert::same($abTesting->scoped($own)->store(), $own);
+        Assert::null($this->abTesting()->store());
 
         $abTesting->scoped()->assign('checkout', 'user-1');
         $abTesting->scoped($own)->assign('checkout', 'user-2');

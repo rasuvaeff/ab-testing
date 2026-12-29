@@ -56,9 +56,11 @@ make release-check
 ## Invariants & gotchas
 
 - **The order in `AssignmentResolver` is the contract:** switch, forced variant,
-  targeting, store. The switch reaches everyone; a stored variant never brings
+  targeting, subject, store. The switch reaches everyone; a stored variant never brings
   back a subject targeting has excluded.
 - **`assign()` records nothing.** An exposure is recorded by `expose()` only.
+- **No subject is `null`, never a random id:** a random one is a new participant
+  on every request. Nothing is recorded for it.
 - **An event that was not recorded is `null`,** not an event with a fresh id: a
   receipt must name an exposure that exists.
 - **`CanonicalJson` is not `json_encode()`:** floats are hashed by their bits, so

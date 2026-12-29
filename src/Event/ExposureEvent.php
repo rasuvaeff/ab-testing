@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Rasuvaeff\AbTesting\Event;
 
 use DateTimeImmutable;
+use InvalidArgumentException;
 use Rasuvaeff\AbTesting\Assignment;
 use Rasuvaeff\AbTesting\AssignmentSource;
 use Rasuvaeff\AbTesting\DecisionReason;
@@ -61,7 +62,8 @@ final readonly class ExposureEvent
         $this->occurredAt = Moment::normalise($occurredAt);
         $this->experiment = $assignment->experiment;
         $this->variant = $assignment->variant;
-        $this->subjectId = $assignment->subjectId;
+        $this->subjectId = $assignment->subjectId
+            ?? throw new InvalidArgumentException('An assignment without a subject is not an exposure');
         $this->reason = $assignment->reason;
         $this->source = $assignment->source;
         $this->allocationId = $assignment->allocationId;

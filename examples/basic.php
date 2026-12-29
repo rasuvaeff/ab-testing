@@ -50,7 +50,7 @@ foreach (['payment webhook', 'the same webhook again'] as $delivery) {
         key: 'order-1',
         value: new ConversionValue(minor: 129_900, currency: 'RUB'),
         occurredAt: $paidAt,
-    );
+    ) ?? throw new LogicException('A receipt always has a subject');
     $first ??= $conversion->eventId;
     printf("  %s: %s\n\n", $delivery, $conversion->eventId === $first ? 'the same event' : 'another event');
 }

@@ -82,13 +82,13 @@ $abTesting->refund(
 
 | Метод `AbTesting` | Что делает |
 |---|---|
-| `assign($experiment, $subjectId, $context, $forcedVariant)` | Вариант. Бросает `UnknownExperimentException` |
+| `assign($experiment, $subjectId, $context, $forcedVariant)` | Вариант. Бросает `UnknownExperimentException`. Субъект `null` — запасной вариант, ничего не записывается |
 | `tryAssign(…)` | То же, `null` — если эксперимента нет: страница может его пережить |
 | `expose($assignment)` | Записывает, что вариант показан; `null` — если ничего не записано |
 | `convert($source, $goal, $key, $value, $context, $occurredAt)` | Записывает цель по назначению, показу или квитанции |
 | `refund($conversionKey, $refundKey, $value, $occurredAt)` | Записывает возврат денег |
 | `scoped($store)` | Копия на один запрос: повторный показ записывается один раз |
-| `experiments()` | `ExperimentRegistry` |
+| `experiments()`, `store()` | `ExperimentRegistry` и переданное хранилище |
 
 ### Эксперименты
 
@@ -160,6 +160,11 @@ $assignment = $abTesting->assign('checkout', $userId, new AssignmentContext(
 вариант на телефоне и запасной на ноутбуке. Для такого эксперимента делайте
 субъектом браузер.
 
+Если запоминать некого — посетитель не разрешил cookie, — передайте `null`
+вместо субъекта. Он увидит запасной вариант на всех страницах, и ничего не
+запишется. Со случайным идентификатором вариант менялся бы на каждой странице, а
+каждый просмотр считался бы новым участником.
+
 ### Закрепление варианта
 
 Без хранилища вариант зависит от весов, поэтому смена 50/50 на 90/10 переселит
@@ -174,6 +179,8 @@ $assignment = $abTesting->assign('checkout', $userId, new AssignmentContext(
 
 Хранилища: `CookieAssignmentStore` в `ab-testing-web`, база данных в
 `yii3-ab-testing-db`, `InMemoryAssignmentStore` для тестов и скриптов.
+`TransferableAssignmentStore` умеет ещё и передать варианты посетителя
+пользователю, под которым тот вошёл.
 
 `Assignment::$source` говорит, откуда взялся вариант: `computed`, `store` или
 `carried_over` — выбран при других весах и сохранён. В отчёт входят только
@@ -240,7 +247,7 @@ $abTesting = $shared->scoped($storeOfThisRequest); // или scoped(), чтоб�
 | `AbTesting` | Точка входа |
 | `Experiment`, `ExperimentProvider`, `ConfigExperimentProvider`, `ExperimentRegistry` | Определения и откуда они берутся |
 | `Assignment`, `DecisionReason`, `AssignmentSource` | Вариант и почему он такой |
-| `AssignmentResolver`, `AssignmentStore`, `StoredAssignment`, `InMemoryAssignmentStore` | Решение и то, что его хранит |
+| `AssignmentResolver`, `AssignmentStore`, `TransferableAssignmentStore`, `StoredAssignment`, `InMemoryAssignmentStore` | Решение и то, что его хранит |
 | `AssignmentContext`, `DimensionAllowList` | Что видит таргетинг и что можно хранить в аналитике |
 | `Targeting\TargetingRule`, `Targeting\RuleParser`, `Targeting\RuleDecoder` | Правила и их запись |
 | `Targeting\AttributeRule`, `Targeting\InRule`, `Targeting\NotRule`, `Targeting\AndRule`, `Targeting\OrRule`, `Targeting\EnvironmentRule` | Встроенные правила |

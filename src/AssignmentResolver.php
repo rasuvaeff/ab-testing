@@ -13,8 +13,8 @@ use Rasuvaeff\AbTesting\Internal\Text;
  *
  * The order of the checks is the contract (docs/contract-v1.md, section 6):
  * the switch first, so that switching off reaches everyone; then a forced
- * variant; then targeting; only then the store, so that a stored variant never
- * brings back a subject targeting has excluded.
+ * variant; then targeting; then the subject; only then the store, so that a
+ * stored variant never brings back a subject targeting has excluded.
  *
  * @api
  */
@@ -30,18 +30,21 @@ final readonly class AssignmentResolver
     ) {}
 
     /**
+     * @param ?string $subjectId null when there is nobody to remember: the fallback variant.
+     *     Not a random id: it would be a new participant on every request
+     *
      * @throws UnknownExperimentException
      * @throws UnknownVariantException when the forced variant does not exist
      * @throws \InvalidArgumentException when the subject id is empty, too long or not UTF-8
      */
     public function assign(
         string $experiment,
-        string $subjectId,
+        ?string $subjectId,
         ?AssignmentContext $context = null,
         ?string $forcedVariant = null,
     ): Assignment {
         $definition = $this->experiments->get($experiment);
-        $subjectId = Text::require($subjectId, 'Subject id');
+        $subjectId = $subjectId === null ? null : Text::require($subjectId, 'Subject id');
 
         if (!$definition->enabled) {
             return $this->build($definition, $definition->fallbackVariant, $subjectId, DecisionReason::FallbackDisabled, $context);
@@ -59,6 +62,10 @@ final readonly class AssignmentResolver
 
         if ($definition->targeting?->matches($context ?? new AssignmentContext()) === false) {
             return $this->build($definition, $definition->fallbackVariant, $subjectId, DecisionReason::FallbackTargetingMismatch, $context);
+        }
+
+        if ($subjectId === null) {
+            return $this->build($definition, $definition->fallbackVariant, null, DecisionReason::FallbackNoSubject, $context);
         }
 
         $stored = $this->store?->get($experiment, $subjectId);
@@ -90,12 +97,12 @@ final readonly class AssignmentResolver
 
     /**
      * @param non-empty-string $variant
-     * @param non-empty-string $subjectId
+     * @param non-empty-string|null $subjectId
      */
     private function build(
         Experiment $definition,
         string $variant,
-        string $subjectId,
+        ?string $subjectId,
         DecisionReason $reason,
         ?AssignmentContext $context,
         AssignmentSource $source = AssignmentSource::Computed,

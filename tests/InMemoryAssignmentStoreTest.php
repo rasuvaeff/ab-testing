@@ -33,4 +33,21 @@ final class InMemoryAssignmentStoreTest
 
         Assert::same($store->get('checkout', 'user-1'), $second);
     }
+
+    public function handsOverOnlyWhatTheOtherSubjectDoesNotHave(): void
+    {
+        $store = new InMemoryAssignmentStore();
+        $visitor = new StoredAssignment(variant: 'a', saltFingerprint: 's', allocationId: '1');
+        $user = new StoredAssignment(variant: 'b', saltFingerprint: 's', allocationId: '2');
+        $store->put('checkout', 'visitor', $visitor);
+        $store->put('pricing', 'visitor', $visitor);
+        $store->put('pricing', 'user-1', $user);
+        $store->put('banner', 'stranger', $user);
+
+        $store->transfer('visitor', 'user-1');
+
+        Assert::same($store->get('checkout', 'user-1'), $visitor);
+        Assert::same($store->get('pricing', 'user-1'), $user);
+        Assert::null($store->get('banner', 'user-1'));
+    }
 }

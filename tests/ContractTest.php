@@ -120,7 +120,7 @@ final class ContractTest
     {
         $event = $this->abTesting()->convert(Events::assignment(experiment: $experiment), goal: $goal, key: $key);
 
-        Assert::same($event->eventId, $id);
+        Assert::same($event?->eventId, $id);
     }
 
     public static function conversionIdProvider(): iterable
@@ -190,6 +190,7 @@ final class ContractTest
             occurredAt: $this->time($input['occurredAtMs']),
         );
 
+        Assert::notNull($event);
         Assert::same((new EventSerializer())->conversion($event), $row);
     }
 

@@ -16,6 +16,7 @@ composer require rasuvaeff/ab-testing
 - A conversion with an amount needs `key` (the order number). Repeat with the same key AND the same `occurredAt`.
 - Amounts are integers in minor units (`ConversionValue`). No amount is not zero.
 - Report every refund by the order key; no subject and no receipt are needed.
+- No stable subject (no cookie consent)? Pass `null`, not a random id: fallback variant, `expose()` and `convert()` record nothing and return `null`.
 - A switched-off experiment answers with the fallback even when a variant is forced.
 - Targeting decides who takes part, not which variant they get. Attributes are compared strictly: `1`, `1.0` and `"1"` differ.
 - A store (`AssignmentStore`) keeps subjects in place when the weights change; only a new salt, a removed variant or weight 0 draws again.
@@ -57,7 +58,7 @@ $qa = $abTesting->assign('checkout', $userId, forcedVariant: 'green'); // Unknow
 $assignment->is('green');       // bool
 $assignment->variant;           // string
 $assignment->isFallback();      // off or excluded by targeting
-$assignment->reason;            // DecisionReason: Assigned, Forced, FallbackDisabled, FallbackTargetingMismatch
+$assignment->reason;            // DecisionReason: Assigned, Forced, FallbackDisabled, FallbackTargetingMismatch, FallbackNoSubject
 $assignment->source;            // AssignmentSource: Computed, Store, CarriedOver
 $assignment->allocationId;      // changes with salt, variants, weights, targeting
 
@@ -104,6 +105,7 @@ interface AssignmentStore {
     public function get(string $experiment, string $subjectId): ?StoredAssignment;
     public function put(string $experiment, string $subjectId, StoredAssignment $assignment): void;
 }
+interface TransferableAssignmentStore extends AssignmentStore { public function transfer(string $from, string $to): void; }
 interface EventTracker { // Tracking\
     public function trackExposure(ExposureEvent $event): ?ExposureEvent; // the recorded event, or null
     public function trackConversion(ConversionEvent $event): void;

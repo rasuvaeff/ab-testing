@@ -21,7 +21,7 @@ final class Events
     public static function assignment(
         string $experiment = 'checkout',
         string $variant = 'green',
-        string $subjectId = 'user-1',
+        ?string $subjectId = 'user-1',
         DecisionReason $reason = DecisionReason::Assigned,
         string $allocationId = '0123456789abcdef',
         ?AssignmentContext $context = null,

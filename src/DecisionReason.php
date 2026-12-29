@@ -23,8 +23,11 @@ enum DecisionReason: string
     /** Targeting does not match the context. */
     case FallbackTargetingMismatch = 'fallback_targeting_mismatch';
 
+    /** There is nobody to remember, such as a visitor who did not allow cookies. Never recorded. */
+    case FallbackNoSubject = 'fallback_no_subject';
+
     public function isFallback(): bool
     {
-        return $this === self::FallbackDisabled || $this === self::FallbackTargetingMismatch;
+        return $this !== self::Assigned && $this !== self::Forced;
     }
 }

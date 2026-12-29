@@ -1,0 +1,85 @@
+# Vector configuration for delivery through the log.
+#
+# The application writes one JSON line per event (see log-shipping.php); this
+# picks the lines up and loads them into the ClickHouse tables of
+# rasuvaeff/ab-testing-clickhouse, the same rows a queue would deliver. Nothing
+# in the PHP request touches ClickHouse.
+#
+# Run with: vector --config examples/vector.toml
+
+[sources.app_logs]
+type = "file"
+include = ["/var/log/app/*.log"]
+
+# `dimensions` stays a JSON string on purpose: a queue exporter cannot carry
+# nested fields, and both ways of delivery must produce the same row.
+
+[transforms.ab_exposures]
+type = "remap"
+inputs = ["app_logs"]
+drop_on_abort = true
+source = '''
+  . = parse_json!(string!(.message))
+  if .message != "ab.exposure.v1" { abort }
+  . = object!(.event)
+'''
+
+[transforms.ab_conversions]
+type = "remap"
+inputs = ["app_logs"]
+drop_on_abort = true
+source = '''
+  . = parse_json!(string!(.message))
+  if .message != "ab.conversion.v1" { abort }
+  . = object!(.event)
+'''
+
+[transforms.ab_refunds]
+type = "remap"
+inputs = ["app_logs"]
+drop_on_abort = true
+source = '''
+  . = parse_json!(string!(.message))
+  if .message != "ab.refund.v1" { abort }
+  . = object!(.event)
+'''
+
+[sinks.clickhouse_exposures]
+type = "clickhouse"
+inputs = ["ab_exposures"]
+endpoint = "${CLICKHOUSE_URL:-http://clickhouse:8123}"
+database = "${CLICKHOUSE_DATABASE:-analytics}"
+table = "ab_exposures"
+skip_unknown_fields = false
+# Batch in the collector, never in the request: ClickHouse prefers few large
+# inserts to many small ones.
+batch.max_events = 10000
+batch.timeout_secs = 5
+# A disk buffer keeps the events across a restart of the collector. An event may
+# then arrive twice; the tables collapse it by event_id.
+buffer.type = "disk"
+buffer.max_size = 268435488
+
+[sinks.clickhouse_conversions]
+type = "clickhouse"
+inputs = ["ab_conversions"]
+endpoint = "${CLICKHOUSE_URL:-http://clickhouse:8123}"
+database = "${CLICKHOUSE_DATABASE:-analytics}"
+table = "ab_conversions"
+skip_unknown_fields = false
+batch.max_events = 10000
+batch.timeout_secs = 5
+buffer.type = "disk"
+buffer.max_size = 268435488
+
+[sinks.clickhouse_refunds]
+type = "clickhouse"
+inputs = ["ab_refunds"]
+endpoint = "${CLICKHOUSE_URL:-http://clickhouse:8123}"
+database = "${CLICKHOUSE_DATABASE:-analytics}"
+table = "ab_refunds"
+skip_unknown_fields = false
+batch.max_events = 10000
+batch.timeout_secs = 5
+buffer.type = "disk"
+buffer.max_size = 268435488

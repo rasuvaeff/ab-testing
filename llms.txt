@@ -1,0 +1,126 @@
+# ab-testing
+
+A/B testing core for PHP 8.3+: deterministic assignment, targeting, sticky
+variants, exposure/conversion/refund events. No framework, no storage required.
+
+Install:
+
+```
+composer require rasuvaeff/ab-testing
+```
+
+## Rules
+
+- `assign()` records nothing; call `expose()` when the variant is really shown.
+- `expose()` returns `null` when nothing was recorded. Use `$exposure ?? $assignment` as the source of a conversion.
+- A conversion with an amount needs `key` (the order number). Repeat with the same key AND the same `occurredAt`.
+- Amounts are integers in minor units (`ConversionValue`). No amount is not zero.
+- Report every refund by the order key; no subject and no receipt are needed.
+- A switched-off experiment answers with the fallback even when a variant is forced.
+- Targeting decides who takes part, not which variant they get. Attributes are compared strictly: `1`, `1.0` and `"1"` differ.
+- A store (`AssignmentStore`) keeps subjects in place when the weights change; only a new salt, a removed variant or weight 0 draws again.
+- Limits: names `[a-z][a-z0-9_-]*` up to 64; salt `[A-Za-z0-9._-]` up to 128; subject id and keys up to 190 bytes of UTF-8; weights are integers adding up to 1..1000000.
+- A long-running worker calls `$abTesting->experiments()->reset()` between requests.
+- Never put personal data into subject ids, keys or listed dimensions.
+
+## API
+
+```php
+use Rasuvaeff\AbTesting\AbTesting;
+use Rasuvaeff\AbTesting\AssignmentContext;
+use Rasuvaeff\AbTesting\ConfigExperimentProvider;
+use Rasuvaeff\AbTesting\DimensionAllowList;
+use Rasuvaeff\AbTesting\Event\AssignmentReceipt;
+use Rasuvaeff\AbTesting\Event\ConversionValue;
+use Rasuvaeff\AbTesting\Tracking\LoggerTracker;
+
+$abTesting = new AbTesting(
+    experiments: new ConfigExperimentProvider([
+        'checkout' => [
+            'variants' => ['control' => 50, 'green' => 50],  // name => weight
+            'fallbackVariant' => 'control',
+            'enabled' => true,                                // optional
+            'salt' => 'checkout.2',                           // optional, default: the name
+            'targeting' => ['type' => 'in', 'attribute' => 'country', 'values' => ['DE', 'AT']], // optional
+        ],
+    ]),
+    tracker: new LoggerTracker($psrLogger),                   // default: NullTracker
+    store: $assignmentStore,                                  // default: none
+    dimensions: new DimensionAllowList('country'),            // default: no attributes in events
+);
+
+$context = new AssignmentContext(environment: 'production', attributes: ['country' => 'DE']);
+$assignment = $abTesting->assign('checkout', $userId, $context);       // UnknownExperimentException
+$maybe = $abTesting->tryAssign('removed', $userId, $context);          // ?Assignment
+$qa = $abTesting->assign('checkout', $userId, forcedVariant: 'green'); // UnknownVariantException
+
+$assignment->is('green');       // bool
+$assignment->variant;           // string
+$assignment->isFallback();      // off or excluded by targeting
+$assignment->reason;            // DecisionReason: Assigned, Forced, FallbackDisabled, FallbackTargetingMismatch
+$assignment->source;            // AssignmentSource: Computed, Store, CarriedOver
+$assignment->allocationId;      // changes with salt, variants, weights, targeting
+
+$exposure = $abTesting->expose($assignment);                           // ?ExposureEvent
+
+$abTesting->convert(
+    source: $exposure ?? $assignment,                                  // or an AssignmentReceipt
+    goal: 'purchase',
+    key: $orderId,
+    value: new ConversionValue(minor: 129900, currency: 'RUB'),
+    occurredAt: $paidAt,
+);
+$abTesting->refund($orderId, $refundId, new ConversionValue(minor: 29900, currency: 'RUB'), $refundedAt);
+
+// a goal in a later request
+$stored = $exposure?->receipt()->toArray();
+$abTesting->convert(AssignmentReceipt::fromArray($stored), 'purchase', key: $orderId);
+
+// one object per request: repeated exposures are recorded once
+$request = $abTesting->scoped($storeOfThisRequest);
+```
+
+Targeting records, the same in a PHP config and in JSON:
+
+```php
+['type' => 'attribute', 'attribute' => 'device', 'value' => 'phone']
+['type' => 'in', 'attribute' => 'country', 'values' => ['DE', 'AT']]
+['type' => 'not', 'rule' => $rule]
+['type' => 'and', 'rules' => [$rule, $other]]
+['type' => 'or', 'rules' => [$rule, $other]]
+['type' => 'environment', 'values' => ['production']]
+```
+
+Rule classes (`Targeting\`): `AttributeRule`, `InRule`, `NotRule`, `AndRule`,
+`OrRule`, `EnvironmentRule`. Own rule: implement `TargetingRule`
+(`matches()`, `toArray()`) and `RuleDecoder` (`type()`, `decode()`), then
+`new ConfigExperimentProvider($config, new RuleParser($decoder))`.
+
+Extension points:
+
+```php
+interface ExperimentProvider { public function getExperiments(): array; } // Experiment[]
+interface AssignmentStore {
+    public function get(string $experiment, string $subjectId): ?StoredAssignment;
+    public function put(string $experiment, string $subjectId, StoredAssignment $assignment): void;
+}
+interface EventTracker { // Tracking\
+    public function trackExposure(ExposureEvent $event): ?ExposureEvent; // the recorded event, or null
+    public function trackConversion(ConversionEvent $event): void;
+    public function trackRefund(RefundEvent $event): void;
+}
+```
+
+Trackers (`Tracking\`): `LoggerTracker`, `CompositeTracker` (calls all, then one
+`TrackingFailedException`), `FailSafeExposureTracker` (a lost exposure is logged,
+conversions and refunds throw), `DeduplicatingExposureTracker`, `NullTracker`.
+
+`Event\EventSerializer` turns an event into its row: `exposure()`,
+`conversion()`, `refund()`. Message types: `Event\EventType` —
+`ab.exposure.v1`, `ab.conversion.v1`, `ab.refund.v1`.
+
+Also: `Experiment` (`draw()`, `weightOf()`, `allocationId`), `ExperimentRegistry`
+(`get()`, `has()`, `reset()`), `AssignmentResolver` (the decision without
+events), `InMemoryAssignmentStore`, `Event\ConversionEvent`,
+`Event\EventIdGenerator`, `Event\Uuid7EventIdGenerator`, `SystemClock`,
+`Exception\InvalidExperimentException`.

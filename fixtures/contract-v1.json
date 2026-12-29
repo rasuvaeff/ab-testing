@@ -1,0 +1,705 @@
+{
+  "contract": 1,
+  "assignments": [
+    {
+      "salt": "checkout",
+      "subject": "user-1",
+      "variants": {
+        "a": 50,
+        "b": 50
+      },
+      "bucket": 52,
+      "variant": "b"
+    },
+    {
+      "salt": "checkout",
+      "subject": "user-2",
+      "variants": {
+        "a": 50,
+        "b": 50
+      },
+      "bucket": 67,
+      "variant": "b"
+    },
+    {
+      "salt": "checkout",
+      "subject": "user-3",
+      "variants": {
+        "a": 50,
+        "b": 50
+      },
+      "bucket": 6,
+      "variant": "a"
+    },
+    {
+      "salt": "checkout.v2",
+      "subject": "user-1",
+      "variants": {
+        "a": 50,
+        "b": 50
+      },
+      "bucket": 53,
+      "variant": "b"
+    },
+    {
+      "salt": "checkout",
+      "subject": "a:b:c",
+      "variants": {
+        "a": 50,
+        "b": 50
+      },
+      "bucket": 40,
+      "variant": "a"
+    },
+    {
+      "salt": "checkout",
+      "subject": "Пётр 🙂",
+      "variants": {
+        "a": 50,
+        "b": 50
+      },
+      "bucket": 56,
+      "variant": "b"
+    },
+    {
+      "salt": "checkout",
+      "subject": " ",
+      "variants": {
+        "a": 50,
+        "b": 50
+      },
+      "bucket": 96,
+      "variant": "b"
+    },
+    {
+      "salt": "checkout",
+      "subject": "user-1",
+      "variants": {
+        "control": 34,
+        "green": 33,
+        "blue": 33
+      },
+      "bucket": 52,
+      "variant": "control"
+    },
+    {
+      "salt": "checkout",
+      "subject": "user-2",
+      "variants": {
+        "control": 34,
+        "green": 33,
+        "blue": 33
+      },
+      "bucket": 67,
+      "variant": "green"
+    },
+    {
+      "salt": "checkout",
+      "subject": "user-1",
+      "variants": {
+        "b": 0,
+        "a": 1
+      },
+      "bucket": 0,
+      "variant": "a"
+    },
+    {
+      "salt": "checkout",
+      "subject": "user-1",
+      "variants": {
+        "a": 0,
+        "b": 1
+      },
+      "bucket": 0,
+      "variant": "b"
+    },
+    {
+      "salt": "checkout",
+      "subject": "user-7",
+      "variants": {
+        "a": 999999,
+        "b": 1
+      },
+      "bucket": 35718,
+      "variant": "a"
+    },
+    {
+      "salt": "A-1_z.9",
+      "subject": "user-7",
+      "variants": {
+        "a-1": 1,
+        "a_1": 1,
+        "a1": 1,
+        "a": 1
+      },
+      "bucket": 3,
+      "variant": "a_1"
+    }
+  ],
+  "sequences": [
+    {
+      "salt": "checkout",
+      "variants": {
+        "a": 50,
+        "b": 50
+      },
+      "subjects": "user-0 … user-4999",
+      "count": 5000,
+      "totals": {
+        "a": 2521,
+        "b": 2479
+      },
+      "sha256": "9ad44a66fbf3d0dcd86d84b642fab677403f2b419d98f7f6eefdefe2630f1e7b"
+    },
+    {
+      "salt": "checkout",
+      "variants": {
+        "control": 90,
+        "green": 10
+      },
+      "subjects": "user-0 … user-4999",
+      "count": 5000,
+      "totals": {
+        "control": 4478,
+        "green": 522
+      },
+      "sha256": "fa1efce7a6c845f131995d1771be5c9d49a622f6280608818451d5a601ec2d73"
+    },
+    {
+      "salt": "pricing-2026",
+      "variants": {
+        "control": 34,
+        "green": 33,
+        "blue": 33
+      },
+      "subjects": "user-0 … user-4999",
+      "count": 5000,
+      "totals": {
+        "blue": 1619,
+        "control": 1677,
+        "green": 1704
+      },
+      "sha256": "5b0f7da7adc29556bbd157a16eb06c8cf4c120de7989da512ee814ac7e78eef2"
+    },
+    {
+      "salt": "wide",
+      "variants": {
+        "a": 1,
+        "b": 499999,
+        "c": 500000
+      },
+      "subjects": "user-0 … user-4999",
+      "count": 5000,
+      "totals": {
+        "a": 0,
+        "b": 2459,
+        "c": 2541
+      },
+      "sha256": "30a597c06fd6bfade95f95ec167e0ff48f0ecc797c145199153d78dabe3282b2"
+    }
+  ],
+  "canonical": [
+    {
+      "value": null,
+      "json": "null"
+    },
+    {
+      "value": true,
+      "json": "true"
+    },
+    {
+      "value": false,
+      "json": "false"
+    },
+    {
+      "value": 0,
+      "json": "0"
+    },
+    {
+      "value": -7,
+      "json": "-7"
+    },
+    {
+      "value": 9007199254740991,
+      "json": "9007199254740991"
+    },
+    {
+      "value": "",
+      "json": "\"\""
+    },
+    {
+      "value": "a/b",
+      "json": "\"a/b\""
+    },
+    {
+      "value": "q\"\\",
+      "json": "\"q\\\"\\\\\""
+    },
+    {
+      "value": "\n\t\r\b\f",
+      "json": "\"\\n\\t\\r\\b\\f\""
+    },
+    {
+      "value": "\u0001\u001f",
+      "json": "\"\\u0001\\u001f\""
+    },
+    {
+      "value": "ё 🙂",
+      "json": "\"ё 🙂\""
+    },
+    {
+      "value": 1.0,
+      "json": "{\"$float\":\"3ff0000000000000\"}"
+    },
+    {
+      "value": 0.1,
+      "json": "{\"$float\":\"3fb999999999999a\"}"
+    },
+    {
+      "value": -0.0,
+      "json": "{\"$float\":\"0000000000000000\"}"
+    },
+    {
+      "value": -2.5,
+      "json": "{\"$float\":\"c004000000000000\"}"
+    },
+    {
+      "value": 1e+300,
+      "json": "{\"$float\":\"7e37e43c8800759c\"}"
+    },
+    {
+      "value": [],
+      "json": "[]"
+    },
+    {
+      "value": [
+        3,
+        1,
+        2
+      ],
+      "json": "[3,1,2]"
+    },
+    {
+      "value": {
+        "b": 1,
+        "a": [
+          true,
+          null
+        ]
+      },
+      "json": "{\"a\":[true,null],\"b\":1}"
+    },
+    {
+      "value": {
+        "ё": 1,
+        "z": 2,
+        "Z": 3
+      },
+      "json": "{\"Z\":3,\"z\":2,\"ё\":1}"
+    },
+    {
+      "value": {
+        "n": [
+          1,
+          1.0,
+          "1"
+        ]
+      },
+      "json": "{\"n\":[1,{\"$float\":\"3ff0000000000000\"},\"1\"]}"
+    }
+  ],
+  "fingerprints": [
+    {
+      "value": "checkout",
+      "fingerprint": "c7761e58969f7edd"
+    },
+    {
+      "value": "",
+      "fingerprint": "e3b0c44298fc1c14"
+    },
+    {
+      "value": "Пётр",
+      "fingerprint": "57328c188c243c4b"
+    }
+  ],
+  "allocations": [
+    {
+      "salt": "checkout",
+      "variants": {
+        "a": 50,
+        "b": 50
+      },
+      "targeting": null,
+      "canonical": "{\"salt\":\"checkout\",\"targeting\":null,\"v\":1,\"variants\":{\"a\":50,\"b\":50}}",
+      "id": "0f236977b38e5489"
+    },
+    {
+      "salt": "checkout",
+      "variants": {
+        "a": 50,
+        "b": 50
+      },
+      "targeting": {
+        "type": "attribute",
+        "attribute": "country",
+        "value": "DE"
+      },
+      "canonical": "{\"salt\":\"checkout\",\"targeting\":{\"attribute\":\"country\",\"type\":\"attribute\",\"value\":\"DE\"},\"v\":1,\"variants\":{\"a\":50,\"b\":50}}",
+      "id": "2ea855782045a341"
+    },
+    {
+      "salt": "checkout",
+      "variants": {
+        "a": 50,
+        "b": 50
+      },
+      "targeting": {
+        "type": "attribute",
+        "attribute": "age",
+        "value": 1
+      },
+      "canonical": "{\"salt\":\"checkout\",\"targeting\":{\"attribute\":\"age\",\"type\":\"attribute\",\"value\":1},\"v\":1,\"variants\":{\"a\":50,\"b\":50}}",
+      "id": "a3d15d6799fc5026"
+    },
+    {
+      "salt": "checkout",
+      "variants": {
+        "a": 50,
+        "b": 50
+      },
+      "targeting": {
+        "type": "attribute",
+        "attribute": "age",
+        "value": 1.0
+      },
+      "canonical": "{\"salt\":\"checkout\",\"targeting\":{\"attribute\":\"age\",\"type\":\"attribute\",\"value\":{\"$float\":\"3ff0000000000000\"}},\"v\":1,\"variants\":{\"a\":50,\"b\":50}}",
+      "id": "197c1ec799d9a971"
+    },
+    {
+      "salt": "checkout",
+      "variants": {
+        "a": 50,
+        "b": 50
+      },
+      "targeting": {
+        "type": "attribute",
+        "attribute": "age",
+        "value": true
+      },
+      "canonical": "{\"salt\":\"checkout\",\"targeting\":{\"attribute\":\"age\",\"type\":\"attribute\",\"value\":true},\"v\":1,\"variants\":{\"a\":50,\"b\":50}}",
+      "id": "9c894da9d9f06bb0"
+    },
+    {
+      "salt": "checkout",
+      "variants": {
+        "a": 50,
+        "b": 50
+      },
+      "targeting": {
+        "type": "in",
+        "attribute": "country",
+        "values": [
+          "DE",
+          "AT",
+          "DE"
+        ]
+      },
+      "canonical": "{\"salt\":\"checkout\",\"targeting\":{\"attribute\":\"country\",\"type\":\"in\",\"values\":[\"AT\",\"DE\"]},\"v\":1,\"variants\":{\"a\":50,\"b\":50}}",
+      "id": "2811b4b493448796"
+    },
+    {
+      "salt": "checkout",
+      "variants": {
+        "a": 50,
+        "b": 50
+      },
+      "targeting": {
+        "type": "in",
+        "attribute": "country",
+        "values": [
+          "AT",
+          "DE"
+        ]
+      },
+      "canonical": "{\"salt\":\"checkout\",\"targeting\":{\"attribute\":\"country\",\"type\":\"in\",\"values\":[\"AT\",\"DE\"]},\"v\":1,\"variants\":{\"a\":50,\"b\":50}}",
+      "id": "2811b4b493448796"
+    },
+    {
+      "salt": "checkout",
+      "variants": {
+        "a": 50,
+        "b": 50
+      },
+      "targeting": {
+        "type": "in",
+        "attribute": "mixed",
+        "values": [
+          "10",
+          9,
+          2.5,
+          false
+        ]
+      },
+      "canonical": "{\"salt\":\"checkout\",\"targeting\":{\"attribute\":\"mixed\",\"type\":\"in\",\"values\":[\"10\",9,false,{\"$float\":\"4004000000000000\"}]},\"v\":1,\"variants\":{\"a\":50,\"b\":50}}",
+      "id": "f164b509f8237d71"
+    },
+    {
+      "salt": "checkout",
+      "variants": {
+        "a": 50,
+        "b": 50
+      },
+      "targeting": {
+        "type": "environment",
+        "values": [
+          "staging",
+          "production"
+        ]
+      },
+      "canonical": "{\"salt\":\"checkout\",\"targeting\":{\"type\":\"environment\",\"values\":[\"production\",\"staging\"]},\"v\":1,\"variants\":{\"a\":50,\"b\":50}}",
+      "id": "f2d1c0a7a5c1d187"
+    },
+    {
+      "salt": "checkout",
+      "variants": {
+        "a": 50,
+        "b": 50
+      },
+      "targeting": {
+        "type": "not",
+        "rule": {
+          "type": "in",
+          "attribute": "device",
+          "values": [
+            "tablet",
+            "phone"
+          ]
+        }
+      },
+      "canonical": "{\"salt\":\"checkout\",\"targeting\":{\"rule\":{\"attribute\":\"device\",\"type\":\"in\",\"values\":[\"phone\",\"tablet\"]},\"type\":\"not\"},\"v\":1,\"variants\":{\"a\":50,\"b\":50}}",
+      "id": "a3bbbbb35bda30e5"
+    },
+    {
+      "salt": "checkout",
+      "variants": {
+        "a": 50,
+        "b": 50
+      },
+      "targeting": {
+        "type": "or",
+        "rules": [
+          {
+            "type": "not",
+            "rule": {
+              "type": "environment",
+              "values": [
+                "dev"
+              ]
+            }
+          },
+          {
+            "type": "and",
+            "rules": [
+              {
+                "type": "attribute",
+                "attribute": "страна",
+                "value": "Россия"
+              },
+              {
+                "type": "attribute",
+                "attribute": "device",
+                "value": "phone"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "{\"salt\":\"checkout\",\"targeting\":{\"rules\":[{\"rule\":{\"type\":\"environment\",\"values\":[\"dev\"]},\"type\":\"not\"},{\"rules\":[{\"attribute\":\"device\",\"type\":\"attribute\",\"value\":\"phone\"},{\"attribute\":\"страна\",\"type\":\"attribute\",\"value\":\"Россия\"}],\"type\":\"and\"}],\"type\":\"or\"},\"v\":1,\"variants\":{\"a\":50,\"b\":50}}",
+      "id": "dcb534ed05490a6e"
+    },
+    {
+      "salt": "checkout.v2",
+      "variants": {
+        "a": 50,
+        "b": 50
+      },
+      "targeting": null,
+      "canonical": "{\"salt\":\"checkout.v2\",\"targeting\":null,\"v\":1,\"variants\":{\"a\":50,\"b\":50}}",
+      "id": "1170840e789108ff"
+    },
+    {
+      "salt": "checkout",
+      "variants": {
+        "b": 10,
+        "a": 90
+      },
+      "targeting": null,
+      "canonical": "{\"salt\":\"checkout\",\"targeting\":null,\"v\":1,\"variants\":{\"a\":90,\"b\":10}}",
+      "id": "f9b68e24ed8a69b8"
+    },
+    {
+      "salt": "checkout",
+      "variants": {
+        "b": 50,
+        "a": 50,
+        "c": 0
+      },
+      "targeting": null,
+      "canonical": "{\"salt\":\"checkout\",\"targeting\":null,\"v\":1,\"variants\":{\"a\":50,\"b\":50,\"c\":0}}",
+      "id": "d85bc59ba3c31bb0"
+    }
+  ],
+  "eventIds": {
+    "conversion": [
+      {
+        "experiment": "checkout",
+        "goal": "purchase",
+        "key": "order-1",
+        "id": "a31f22185e10c8f609790ebced5756e4"
+      },
+      {
+        "experiment": "checkout",
+        "goal": "purchase",
+        "key": "order-2",
+        "id": "0c9a2995dba3eb93255ab0d2b2c8ca6c"
+      },
+      {
+        "experiment": "checkout",
+        "goal": "signup",
+        "key": "order-1",
+        "id": "d70ccca813f28839feb5874298225a85"
+      },
+      {
+        "experiment": "pricing",
+        "goal": "purchase",
+        "key": "order-1",
+        "id": "49ad638f6844d769d62c2161424efa11"
+      },
+      {
+        "experiment": "checkout",
+        "goal": "a",
+        "key": "b\",\"c",
+        "id": "a471191e67c6b2d795ab7b49ef63f196"
+      },
+      {
+        "experiment": "checkout",
+        "goal": "a\",\"b",
+        "key": "c",
+        "id": "eeb5ddab7f4cedd1adda9f634afa0114"
+      }
+    ],
+    "refund": [
+      {
+        "conversionKey": "order-1",
+        "refundKey": "1",
+        "id": "80ebe69d5dd14655947b35e5e5ab50a4"
+      },
+      {
+        "conversionKey": "order-2",
+        "refundKey": "1",
+        "id": "556854852949824272fc8c711943f357"
+      },
+      {
+        "conversionKey": "order-1",
+        "refundKey": "2",
+        "id": "68b46d36cbe3dadf6227b5dc1c1eb47c"
+      },
+      {
+        "conversionKey": "order",
+        "refundKey": "1-1",
+        "id": "f65819a03b308c461627e0af86205456"
+      }
+    ]
+  },
+  "events": {
+    "exposure": {
+      "input": {
+        "eventId": "0198f2c1-4d3a-7c9e-8b21-6f4a2d9e0c17",
+        "occurredAtMs": 1767225599999,
+        "experiment": "checkout",
+        "variant": "b",
+        "subjectId": "Пётр/7",
+        "reason": "assigned",
+        "source": "store",
+        "allocationId": "0f236977b38e5489",
+        "variantWeight": 50,
+        "totalWeight": 100,
+        "environment": "production",
+        "dimensions": {
+          "plan": "pro",
+          "country": "RU",
+          "returning": true,
+          "visits": 3
+        }
+      },
+      "row": {
+        "v": 1,
+        "event_id": "0198f2c1-4d3a-7c9e-8b21-6f4a2d9e0c17",
+        "occurred_at": "2025-12-31 23:59:59.999",
+        "experiment": "checkout",
+        "variant": "b",
+        "subject_id": "Пётр/7",
+        "decision_reason": "assigned",
+        "assignment_source": "store",
+        "allocation_id": "0f236977b38e5489",
+        "variant_weight": 50,
+        "total_weight": 100,
+        "environment": "production",
+        "dimensions": "{\"country\":\"RU\",\"plan\":\"pro\",\"returning\":true,\"visits\":3}"
+      }
+    },
+    "conversion": {
+      "input": {
+        "occurredAtMs": 1767311999999,
+        "experiment": "checkout",
+        "variant": "b",
+        "subjectId": "Пётр/7",
+        "goal": "purchase",
+        "reason": "assigned",
+        "source": "store",
+        "allocationId": "0f236977b38e5489",
+        "exposureEventId": "0198f2c1-4d3a-7c9e-8b21-6f4a2d9e0c17",
+        "conversionKey": "order:10/7",
+        "valueMinor": 129900,
+        "currency": "RUB",
+        "environment": "",
+        "dimensions": {}
+      },
+      "row": {
+        "v": 1,
+        "event_id": "c43fc134240ad5ecaa71872c1a103568",
+        "occurred_at": "2026-01-01 23:59:59.999",
+        "experiment": "checkout",
+        "variant": "b",
+        "subject_id": "Пётр/7",
+        "goal": "purchase",
+        "decision_reason": "assigned",
+        "assignment_source": "store",
+        "allocation_id": "0f236977b38e5489",
+        "exposure_event_id": "0198f2c1-4d3a-7c9e-8b21-6f4a2d9e0c17",
+        "conversion_key": "order:10/7",
+        "value_minor": 129900,
+        "currency": "RUB",
+        "environment": "",
+        "dimensions": "{}"
+      }
+    },
+    "refund": {
+      "input": {
+        "occurredAtMs": 1768089599999,
+        "conversionKey": "order:10/7",
+        "refundKey": "refund-1",
+        "valueMinor": 29900,
+        "currency": "RUB"
+      },
+      "row": {
+        "v": 1,
+        "event_id": "b25f26e0f9b4086f99649ed5c7399b23",
+        "occurred_at": "2026-01-10 23:59:59.999",
+        "conversion_key": "order:10/7",
+        "value_minor": 29900,
+        "currency": "RUB"
+      }
+    }
+  }
+}

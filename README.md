@@ -1,0 +1,297 @@
+# rasuvaeff/ab-testing
+
+[![Latest Stable Version](https://poser.pugx.org/rasuvaeff/ab-testing/v)](https://packagist.org/packages/rasuvaeff/ab-testing)
+[![Total Downloads](https://poser.pugx.org/rasuvaeff/ab-testing/downloads)](https://packagist.org/packages/rasuvaeff/ab-testing)
+[![Build](https://github.com/rasuvaeff/ab-testing/actions/workflows/build.yml/badge.svg)](https://github.com/rasuvaeff/ab-testing/actions/workflows/build.yml)
+[![Static analysis](https://github.com/rasuvaeff/ab-testing/actions/workflows/static-analysis.yml/badge.svg)](https://github.com/rasuvaeff/ab-testing/actions/workflows/static-analysis.yml)
+[![Psalm level](https://img.shields.io/badge/psalm-level_1-blue.svg)](https://github.com/rasuvaeff/ab-testing/actions/workflows/static-analysis.yml)
+[![PHP](https://img.shields.io/packagist/dependency-v/rasuvaeff/ab-testing/php)](https://packagist.org/packages/rasuvaeff/ab-testing)
+[![License](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](LICENSE.md)
+[Русская версия](README.ru.md)
+
+A/B testing for PHP without a framework and without a SaaS: which variant a
+subject gets, who takes part, and the events a report needs — exposures,
+conversions with money, refunds. The variant is computed, not looked up, so
+the same subject gets the same one in every process with no storage at all.
+
+> Using an AI coding assistant? [llms.txt](llms.txt) contains a compact API reference you can share with the model.
+> Projects with the [llm/skills](https://github.com/roxblnfk/skills) Composer plugin also get the package's agent skill in `.agents/skills/` on install.
+
+Part of a family: `rasuvaeff/ab-testing-web` (PSR-15: subject and assignment
+cookies, signed receipts), `rasuvaeff/ab-testing-outbox` (events through a
+transactional outbox), `rasuvaeff/ab-testing-clickhouse` (tables and the results
+query), `rasuvaeff/ab-testing-stats` (the verdict).
+
+## Requirements
+
+- PHP 8.3 – 8.6, 64-bit
+- `psr/clock` ^1.0
+- `psr/log` ^3.0
+
+## Installation
+
+```bash
+composer require rasuvaeff/ab-testing
+```
+
+## Usage
+
+```php
+use Rasuvaeff\AbTesting\AbTesting;
+use Rasuvaeff\AbTesting\ConfigExperimentProvider;
+use Rasuvaeff\AbTesting\Event\ConversionValue;
+use Rasuvaeff\AbTesting\Tracking\LoggerTracker;
+
+$abTesting = new AbTesting(
+    experiments: new ConfigExperimentProvider([
+        'checkout' => [
+            'variants' => ['control' => 50, 'green' => 50],
+            'fallbackVariant' => 'control',
+        ],
+    ]),
+    tracker: new LoggerTracker($logger), // any PSR-3 logger
+);
+
+$assignment = $abTesting->assign('checkout', $userId);
+
+if ($assignment->is('green')) {
+    // render the green button
+}
+
+$exposure = $abTesting->expose($assignment); // the subject saw it
+
+$abTesting->convert(
+    source: $exposure ?? $assignment,
+    goal: 'purchase',
+    key: $orderId,
+    value: new ConversionValue(minor: 129_900, currency: 'RUB'),
+    occurredAt: $order->paidAt,
+);
+
+$abTesting->refund(
+    conversionKey: $orderId,
+    refundKey: $refundId,
+    value: new ConversionValue(minor: 29_900, currency: 'RUB'),
+    occurredAt: $refund->createdAt,
+);
+```
+
+`assign()` records nothing. `expose()` is a separate step on purpose: a variant
+resolved for a prefetch or for a branch nobody saw is not an exposure.
+
+| Method of `AbTesting` | What it does |
+|---|---|
+| `assign($experiment, $subjectId, $context, $forcedVariant)` | The variant. Throws `UnknownExperimentException` |
+| `tryAssign(…)` | The same, `null` when the experiment does not exist: a page may outlive it |
+| `expose($assignment)` | Records that the variant was shown; `null` when nothing was recorded |
+| `convert($source, $goal, $key, $value, $context, $occurredAt)` | Records a goal for an assignment, an exposure or a receipt |
+| `refund($conversionKey, $refundKey, $value, $occurredAt)` | Records money given back |
+| `scoped($store)` | A copy for one request: a repeated exposure is recorded once |
+| `experiments()` | The `ExperimentRegistry` |
+
+### Experiments
+
+```php
+'checkout' => [
+    'variants' => ['control' => 90, 'green' => 10],
+    'fallbackVariant' => 'control',
+    'enabled' => true,          // default
+    'salt' => 'checkout.2',     // default: the name
+    'targeting' => ['type' => 'in', 'attribute' => 'country', 'values' => ['DE', 'AT']],
+],
+```
+
+| Rule | Why |
+|---|---|
+| Names: `[a-z][a-z0-9_-]*`, 64 characters at most | They are stored with every event |
+| Weights: integers from 0, adding up to 1 … 1 000 000 | Only their ratio matters; 0 keeps the variant for forcing or as a fallback |
+| Salt: `[A-Za-z0-9._-]`, 128 characters at most | A new salt draws every subject again |
+| An unknown key is an error | A misspelt `targeting` would open the experiment to everyone |
+
+A switched-off experiment answers everyone with the fallback variant, a forced
+one included.
+
+Definitions may come from anywhere: implement `ExperimentProvider`.
+`ExperimentRegistry` reads it once; a long-running worker calls
+`$abTesting->experiments()->reset()` between requests, or an experiment switched
+off in the source stays on until the worker restarts.
+
+### Who takes part
+
+Targeting decides who is in the experiment, not which variant they get. Those it
+excludes get the fallback variant and stay out of the report. The library does
+not detect a country or a device: the application passes what it knows.
+
+```php
+use Rasuvaeff\AbTesting\AssignmentContext;
+
+$assignment = $abTesting->assign('checkout', $userId, new AssignmentContext(
+    environment: 'production',
+    attributes: ['country' => 'DE', 'device' => 'phone', 'page' => 'cart'],
+));
+```
+
+| Rule | Matches when |
+|---|---|
+| `['type' => 'attribute', 'attribute' => 'country', 'value' => 'DE']` | the attribute is strictly equal, type included |
+| `['type' => 'in', 'attribute' => 'country', 'values' => ['DE', 'AT']]` | it is one of the values |
+| `['type' => 'not', 'rule' => […]]` | the nested rule does not match, an unknown attribute included |
+| `['type' => 'and', 'rules' => […]]`, `['type' => 'or', 'rules' => […]]` | every nested rule matches / at least one does |
+| `['type' => 'environment', 'values' => ['production']]` | the environment is one of these |
+
+Anything but a tablet or a TV, in the cart, in production or for the staff:
+
+```php
+'targeting' => ['type' => 'and', 'rules' => [
+    ['type' => 'attribute', 'attribute' => 'page', 'value' => 'cart'],
+    ['type' => 'not', 'rule' => ['type' => 'in', 'attribute' => 'device', 'values' => ['tablet', 'tv']]],
+    ['type' => 'or', 'rules' => [
+        ['type' => 'environment', 'values' => ['production']],
+        ['type' => 'attribute', 'attribute' => 'staff', 'value' => true],
+    ]],
+]],
+```
+
+For a rule of your own implement `TargetingRule` and a `RuleDecoder`, and pass
+the decoder to `new RuleParser($decoder)`.
+
+A device is a property of the request, not of the person: a signed-in user gets
+the variant on the phone and the fallback on the laptop. For such an experiment
+make the browser the subject.
+
+### Sticky variants
+
+Without a store the variant depends on the weights, so a change from 50/50 to
+90/10 moves some of those who are already in. An `AssignmentStore` keeps them in
+place:
+
+| What changes | What happens to a subject in the store |
+|---|---|
+| Weights | Stays |
+| The variant is removed or its weight becomes 0 | Drawn again |
+| Salt | Drawn again |
+| The experiment is switched off, or targeting stops matching | Fallback; the variant is back when the experiment is |
+
+Stores: `CookieAssignmentStore` in `ab-testing-web`, a database one in
+`yii3-ab-testing-db`, `InMemoryAssignmentStore` for tests and scripts.
+
+`Assignment::$source` says where the variant came from: `computed`, `store`, or
+`carried_over` — drawn under other weights and kept. A report counts the first
+two only.
+
+### Events
+
+Every event is one flat row: the layout is in [docs/contract-v1.md](docs/contract-v1.md).
+
+- **`$key` of a conversion** is your id of what happened, such as the order
+  number. With it a repeat is the same event with the same `event_id`; pass the
+  same `$occurredAt` too. An amount requires a key.
+- **An amount** is an integer in minor units. Take it from the order on the
+  server, not from the browser. No amount is not zero.
+- **A refund** names only the order. It is made weeks later from a back office
+  where there is no visitor; report every refund, the results query finds out
+  which of them belong to an experiment.
+- **Context attributes** are not stored with events unless listed in
+  `new DimensionAllowList('country', 'device')`.
+
+When the goal is reached in a later request, keep a receipt of the exposure. The
+conversion then counts for the variant the subject saw, not for the one they
+would get now:
+
+```php
+$receipt = $exposure->receipt();
+$row = $receipt->toArray();                  // keep it with the order
+
+$abTesting->convert(AssignmentReceipt::fromArray($row), 'purchase', key: $orderId);
+```
+
+### Trackers
+
+| Class | What it does |
+|---|---|
+| `LoggerTracker` | One PSR-3 record per event: the message is the event type, the row is under `event` |
+| `CompositeTracker` | Calls every tracker, then throws one `TrackingFailedException` with all failures |
+| `FailSafeExposureTracker` | A failed exposure goes to the log instead of taking the page down; conversions and refunds still throw |
+| `DeduplicatingExposureTracker` | Records an exposure once and answers a repeat with the first one; `scoped()` adds it |
+| `NullTracker` | Records nothing |
+
+```php
+$tracker = new FailSafeExposureTracker(
+    new CompositeTracker($outboxTracker, new LoggerTracker($logger)),
+    $logger,
+);
+```
+
+Inside an open PostgreSQL transaction `FailSafeExposureTracker` does not help:
+after a failed statement the transaction is already broken.
+
+### One object per request
+
+```php
+$abTesting = $shared->scoped($storeOfThisRequest); // or scoped() to keep the shared store
+```
+
+`ab-testing-web` does this for you.
+
+### Public API
+
+| Class | Description |
+|---|---|
+| `AbTesting` | Entry point |
+| `Experiment`, `ExperimentProvider`, `ConfigExperimentProvider`, `ExperimentRegistry` | Definitions and where they come from |
+| `Assignment`, `DecisionReason`, `AssignmentSource` | The variant and why |
+| `AssignmentResolver`, `AssignmentStore`, `StoredAssignment`, `InMemoryAssignmentStore` | The decision and what keeps it |
+| `AssignmentContext`, `DimensionAllowList` | What targeting sees and what analytics may store |
+| `Targeting\TargetingRule`, `Targeting\RuleParser`, `Targeting\RuleDecoder` | Rules and their records |
+| `Targeting\AttributeRule`, `Targeting\InRule`, `Targeting\NotRule`, `Targeting\AndRule`, `Targeting\OrRule`, `Targeting\EnvironmentRule` | Built-in rules |
+| `Event\ExposureEvent`, `Event\ConversionEvent`, `Event\RefundEvent`, `Event\ConversionValue`, `Event\AssignmentReceipt` | Events |
+| `Event\EventType`, `Event\EventSerializer`, `Event\EventIdGenerator`, `Event\Uuid7EventIdGenerator` | Message types, rows and ids |
+| `Tracking\EventTracker` and the trackers above | Delivery |
+| `SystemClock` | PSR-20 clock |
+| `Exception\InvalidExperimentException`, `Exception\UnknownExperimentException`, `Exception\UnknownVariantException`, `Exception\TrackingFailedException` | Errors |
+
+## Security
+
+- The variant is not a secret: anyone who knows the salt and the id can compute
+  it. Do not use an experiment as access control.
+- `$forcedVariant` is for QA. Taking it from a query string lets a visitor pick
+  a variant; forced exposures stay out of the report.
+- A receipt is not signed. Sign it before it leaves the server:
+  `ab-testing-web` does.
+- Do not put personal data into subject ids, conversion keys or the listed
+  attributes: they are stored as they are.
+
+## Examples
+
+See [examples/](examples/) for runnable scripts.
+
+## Development
+
+No PHP/Composer on the host — run in Docker via the `composer:2` image:
+
+```bash
+docker run --rm -v "$PWD":/app -w /app composer:2 composer install
+docker run --rm -v "$PWD":/app -w /app composer:2 composer build
+docker run --rm -v "$PWD":/app -w /app composer:2 composer cs:fix
+docker run --rm -v "$PWD":/app -w /app composer:2 composer test
+docker run --rm -v "$PWD":/app -w /app composer:2 composer release-check
+```
+
+Or with Make:
+
+```bash
+make install
+make build
+make cs-fix
+make test
+make test-coverage
+make mutation
+make release-check
+```
+
+`make test-coverage` and `make mutation` bootstrap `pcov` inside the
+`composer:2` container because the base image has no coverage driver.
+
+## License
+
+[BSD-3-Clause](LICENSE.md)

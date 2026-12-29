@@ -177,7 +177,7 @@ $assignment = $abTesting->assign('checkout', $userId, new AssignmentContext(
 | Соль | Распределяется заново |
 | Эксперимент выключен или таргетинг перестал подходить | Запасной; вариант вернётся вместе с экспериментом |
 
-Хранилища: `CookieAssignmentStore` в `ab-testing-web`, база данных в
+Хранилища: `AssignmentCookie` в `ab-testing-web`, база данных в
 `yii3-ab-testing-db`, `InMemoryAssignmentStore` для тестов и скриптов.
 `TransferableAssignmentStore` умеет ещё и передать варианты посетителя
 пользователю, под которым тот вошёл.

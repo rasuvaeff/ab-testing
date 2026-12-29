@@ -177,7 +177,7 @@ place:
 | Salt | Drawn again |
 | The experiment is switched off, or targeting stops matching | Fallback; the variant is back when the experiment is |
 
-Stores: `CookieAssignmentStore` in `ab-testing-web`, a database one in
+Stores: `AssignmentCookie` in `ab-testing-web`, a database one in
 `yii3-ab-testing-db`, `InMemoryAssignmentStore` for tests and scripts. A
 `TransferableAssignmentStore` can also hand the variants of a visitor to the
 user they sign in as.

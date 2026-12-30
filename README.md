@@ -14,6 +14,8 @@ subject gets, who takes part, and the events a report needs — exposures,
 conversions with money, refunds. The variant is computed, not looked up, so
 the same subject gets the same one in every process with no storage at all.
 
+> **Documentation:** [rasuvaeff.github.io/ab-testing](https://rasuvaeff.github.io/ab-testing/), a guide to the whole family.
+>
 > Using an AI coding assistant? [llms.txt](llms.txt) contains a compact API reference you can share with the model.
 > Projects with the [llm/skills](https://github.com/roxblnfk/skills) Composer plugin also get the package's agent skill in `.agents/skills/` on install.
 

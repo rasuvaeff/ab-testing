@@ -1,0 +1,68 @@
+[
+    {
+        "slug": "core",
+        "dir": "ab-testing",
+        "name": "rasuvaeff/ab-testing",
+        "namespace": "Rasuvaeff\\AbTesting",
+        "title": "Core",
+        "summary": "Experiments, assignment, targeting, sticky variants, events and trackers. No framework."
+    },
+    {
+        "slug": "web",
+        "dir": "ab-testing-web",
+        "name": "rasuvaeff/ab-testing-web",
+        "namespace": "Rasuvaeff\\AbTesting\\Web",
+        "title": "Web",
+        "summary": "PSR-15 middleware: visitor id, variant cookie, consent, sign-in, signed receipts."
+    },
+    {
+        "slug": "outbox",
+        "dir": "ab-testing-outbox",
+        "name": "rasuvaeff/ab-testing-outbox",
+        "namespace": "Rasuvaeff\\AbTesting\\Outbox",
+        "title": "Outbox",
+        "summary": "Events saved in the transaction of the order and delivered by a worker."
+    },
+    {
+        "slug": "clickhouse",
+        "dir": "ab-testing-clickhouse",
+        "name": "rasuvaeff/ab-testing-clickhouse",
+        "namespace": "Rasuvaeff\\AbTesting\\ClickHouse",
+        "title": "ClickHouse",
+        "summary": "Tables, the report of a test with conversions, revenue and refunds, and its verdict."
+    },
+    {
+        "slug": "stats",
+        "dir": "ab-testing-stats",
+        "name": "rasuvaeff/ab-testing-stats",
+        "namespace": "Rasuvaeff\\AbTesting\\Stats",
+        "title": "Statistics",
+        "summary": "The verdict from aggregated numbers of any source; may be looked at every day."
+    },
+    {
+        "slug": "yii3",
+        "dir": "yii3-ab-testing",
+        "name": "rasuvaeff/yii3-ab-testing",
+        "namespace": "Rasuvaeff\\Yii3AbTesting",
+        "title": "Yii3",
+        "summary": "DI definitions and params for the core and the web package.",
+        "paramsOnly": true
+    },
+    {
+        "slug": "yii3-db",
+        "dir": "yii3-ab-testing-db",
+        "name": "rasuvaeff/yii3-ab-testing-db",
+        "namespace": "Rasuvaeff\\Yii3AbTestingDb",
+        "title": "Yii3 database",
+        "summary": "Experiments and kept variants in the database, changed by console commands."
+    },
+    {
+        "slug": "yii3-outbox",
+        "dir": "yii3-ab-testing-outbox",
+        "name": "rasuvaeff/yii3-ab-testing-outbox",
+        "namespace": "Rasuvaeff\\Yii3AbTestingOutbox",
+        "title": "Yii3 outbox",
+        "summary": "Binds the outbox tracker in the container.",
+        "paramsOnly": true
+    }
+]

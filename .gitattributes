@@ -16,3 +16,4 @@
 /build export-ignore
 /fixtures export-ignore
 /Makefile export-ignore
+/site export-ignore

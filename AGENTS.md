@@ -98,6 +98,11 @@ make release-check
   `zizmor --persona=auditor .github/` — must report no `unpinned-uses`,
   `excessive-permissions`, or `artipacked` findings.
 
+- **`site/` is the documentation site of the whole family** (VitePress, English). The guide
+  is written by hand; `packages/`, `llms/`, `api/` and `contract.md` in it are built from the
+  packages. Not in the distribution. Build: `site/scripts/reflect.sh`, then `npm ci` and
+  `npm run docs:build` in `site/`.
+
 ## When you finish
 
 - Update `README.md` **and `README.ru.md`** (both languages, same commit), and

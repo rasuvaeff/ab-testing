@@ -62,8 +62,10 @@ final readonly class ExposureEvent
         $this->occurredAt = Moment::normalise($occurredAt);
         $this->experiment = $assignment->experiment;
         $this->variant = $assignment->variant;
-        $this->subjectId = $assignment->subjectId
-            ?? throw new InvalidArgumentException('An assignment without a subject is not an exposure');
+        $this->subjectId = Text::require(
+            $assignment->subjectId ?? throw new InvalidArgumentException('An assignment without a subject is not an exposure'),
+            'Subject id',
+        );
         $this->reason = $assignment->reason;
         $this->source = $assignment->source;
         $this->allocationId = $assignment->allocationId;

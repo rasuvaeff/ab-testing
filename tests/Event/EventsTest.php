@@ -52,6 +52,34 @@ final class EventsTest
         Assert::same(Events::exposure()->dimensions, []);
     }
 
+    #[DataProvider('subjectProvider')]
+    public function refusesASubjectOutsideTheLimits(string $subject, string $message): void
+    {
+        $assignment = new \Rasuvaeff\AbTesting\Assignment('checkout', 'green', $subject, DecisionReason::Assigned, AssignmentSource::Computed, '0123456789abcdef', 10, 100);
+        $refused = 0;
+
+        foreach ([
+            static fn(): ExposureEvent => Events::exposure('exposure-1', $assignment),
+            static fn(): ConversionEvent => new ConversionEvent('conversion-1', new DateTimeImmutable('2026-01-01 UTC'), 'checkout', 'green', $subject, 'purchase', DecisionReason::Assigned, AssignmentSource::Computed, '0123456789abcdef'),
+        ] as $event) {
+            try {
+                $event();
+            } catch (InvalidArgumentException $failure) {
+                ++$refused;
+                Assert::same($failure->getMessage(), $message);
+            }
+        }
+
+        Assert::same($refused, 2);
+    }
+
+    public static function subjectProvider(): iterable
+    {
+        yield 'empty' => ['', 'Subject id must not be empty'];
+        yield 'too long' => [str_repeat('u', 191), 'Subject id must be at most 190 bytes, got 191'];
+        yield 'U+0000' => ["user\x00-1", 'Subject id must not contain U+0000'];
+    }
+
     public function receiptNamesTheExposure(): void
     {
         $event = Events::exposure('exposure-1', Events::assignment(reason: DecisionReason::Forced));

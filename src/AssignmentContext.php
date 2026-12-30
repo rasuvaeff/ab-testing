@@ -52,6 +52,7 @@ final readonly class AssignmentContext
 
     public function withAttribute(string $name, string|int|float|bool $value): self
     {
-        return new self(environment: $this->environment, attributes: [...$this->attributes, $name => $value]);
+        // not a spread: it would number a name like '2026' anew
+        return new self(environment: $this->environment, attributes: array_replace($this->attributes, [$name => $value]));
     }
 }

@@ -16,6 +16,8 @@
 # ClickHouse: one field the table does not know would make the server refuse the
 # whole batch, the events in it included.
 #
+# Vector itself drops a line above 100 KiB (`max_line_bytes`) and says so in its log.
+#
 # Run with: vector --config examples/vector.toml
 
 [sources.app_logs]
@@ -35,7 +37,7 @@ source = '''
   if !is_object(line) || line.message != "ab.exposure.v1" { abort }
   row = line.event
   if !is_object(row) { row = line.context.event }
-  if !is_object(row) { abort }
+  if !is_object(row) || !is_string(row.event_id) { abort }
   . = row
 '''
 
@@ -49,7 +51,7 @@ source = '''
   if !is_object(line) || line.message != "ab.conversion.v1" { abort }
   row = line.event
   if !is_object(row) { row = line.context.event }
-  if !is_object(row) { abort }
+  if !is_object(row) || !is_string(row.event_id) { abort }
   . = row
 '''
 
@@ -63,7 +65,7 @@ source = '''
   if !is_object(line) || line.message != "ab.refund.v1" { abort }
   row = line.event
   if !is_object(row) { row = line.context.event }
-  if !is_object(row) { abort }
+  if !is_object(row) || !is_string(row.event_id) { abort }
   . = row
 '''
 

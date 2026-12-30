@@ -194,5 +194,6 @@ whose document does not have the shape above is treated as absent, never as an
 error. A subject cookie without a good signature, or with an `id` of another
 form, is treated as absent and the visitor gets a new id: the only ids taken
 from a browser are the ones the accepting side has issued. A receipt is refused
-once it is older than the accepting side allows. Assignments bound to another
+once it is older than the accepting side allows, or dated more than five minutes
+ahead of its clock. Assignments bound to another
 subject are ignored.

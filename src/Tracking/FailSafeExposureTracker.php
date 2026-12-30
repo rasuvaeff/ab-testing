@@ -60,16 +60,20 @@ final readonly class FailSafeExposureTracker implements EventTracker
 
     private function failed(ExposureEvent $event, Throwable $failure, ?ExposureEvent $recorded): ?ExposureEvent
     {
-        $this->logger->error(
-            $recorded instanceof ExposureEvent
-                ? 'A/B exposure was recorded, but not by every tracker'
-                : 'A/B exposure was not recorded',
-            [
-                'experiment' => $event->experiment,
-                'event_id' => $event->eventId,
-                'exception' => $failure,
-            ],
-        );
+        try {
+            $this->logger->error(
+                $recorded instanceof ExposureEvent
+                    ? 'A/B exposure was recorded, but not by every tracker'
+                    : 'A/B exposure was not recorded',
+                [
+                    'experiment' => $event->experiment,
+                    'event_id' => $event->eventId,
+                    'exception' => $failure,
+                ],
+            );
+        } catch (Throwable) {
+            // the log is often what has failed: there is nobody left to tell, and the page goes on
+        }
 
         return $recorded;
     }

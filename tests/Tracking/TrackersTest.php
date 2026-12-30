@@ -296,6 +296,67 @@ final class TrackersTest
         Assert::count($logger->records, 1);
     }
 
+    /**
+     * One logger for the events and for the failures, and it does not work at all.
+     */
+    #[DataProvider('brokenLogProvider')]
+    public function failSafeSurvivesItsOwnLogger(EventTracker $inner, bool $recorded): void
+    {
+        $logger = new class extends \Psr\Log\AbstractLogger {
+            #[\Override]
+            public function log($level, string|\Stringable $message, array $context = []): void
+            {
+                throw new RuntimeException('disk is full');
+            }
+        };
+        $exposure = Events::exposure();
+        $tracker = new FailSafeExposureTracker(new CompositeTracker($inner, new LoggerTracker($logger)), $logger);
+
+        Assert::same($tracker->trackExposure($exposure), $recorded ? $exposure : null);
+    }
+
+    public static function brokenLogProvider(): iterable
+    {
+        yield 'the queue took it' => [new RecordingTracker(), true];
+        yield 'nobody took it' => [new FailingTracker(), false];
+    }
+
+    /**
+     * Whoever catches the failure and asks again gets the exposure that exists.
+     */
+    public function aRepeatAfterACaughtPartialFailureIsNotRecordedAgain(): void
+    {
+        $primary = new RecordingTracker();
+        $tracker = new DeduplicatingExposureTracker(new CompositeTracker($primary, new FailingTracker('log is full')));
+        $first = Events::exposure('first');
+
+        try {
+            $tracker->trackExposure($first);
+            Assert::fail('The failure must be told');
+        } catch (TrackingFailedException $failure) {
+            Assert::same($failure->recorded, $first);
+        }
+
+        Assert::same($tracker->trackExposure(Events::exposure('second')), $first);
+        Assert::same($primary->exposures, [$first]);
+    }
+
+    public function anExposureNobodyRecordedIsTriedAgain(): void
+    {
+        $tracker = new DeduplicatingExposureTracker(new CompositeTracker(new FailingTracker(), new NullTracker()));
+        $failures = 0;
+
+        foreach (['first', 'second'] as $id) {
+            try {
+                $tracker->trackExposure(Events::exposure($id));
+            } catch (TrackingFailedException) {
+                ++$failures;
+            }
+        }
+
+        Assert::same($failures, 2);
+    }
+
     public function failSafePassesEverythingOn(): void
     {
         $inner = new RecordingTracker();

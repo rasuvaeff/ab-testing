@@ -118,7 +118,9 @@ one included.
 
 The salt, the variants with their weights and targeting make one allocation,
 `Experiment::$allocationId`, and a report covers one allocation: changing any of
-them in a running test starts the comparison anew. A variant with weight 0 is
+them in a running test starts the comparison anew, and putting the old values
+back goes on with the old one: the id depends on nothing else. For a real restart
+take a new salt. A variant with weight 0 is
 part of it as well. Adding `'qa' => 0` moves nobody, yet the report of the new
 allocation starts empty, and with a store those already in are `carried_over`
 and stay out of it. Add such a variant before the test starts.
@@ -244,10 +246,15 @@ $tracker = new FailSafeExposureTracker(
 Put the tracker your reports read first: `CompositeTracker` answers with the
 exposure of the first tracker that recorded it. When the outbox takes the
 exposure and the log fails, the exposure exists: `expose()` returns it, it has a
-receipt, and a repeat within the same `scoped()` object is not recorded again.
+receipt, and a repeat within the same `scoped()` object is not recorded again. A
+logger of `FailSafeExposureTracker` that fails too is ignored.
 
 Inside an open PostgreSQL transaction `FailSafeExposureTracker` does not help:
 after a failed statement the transaction is already broken.
+
+`LoggerTracker` writes at the level `info` by default. A handler that drops this
+level drops the events, and nobody is told: set the level of the channel, or pass
+another one to the constructor.
 
 `LoggerTracker` with a log collector is delivery without a queue.
 [examples/vector.toml](examples/vector.toml) loads the log into ClickHouse. It

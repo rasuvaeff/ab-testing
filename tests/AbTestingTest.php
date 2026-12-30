@@ -255,6 +255,32 @@ final class AbTestingTest
         Assert::same($refund->occurredAt->format('Y-m-d H:i:s.u'), '2026-12-29 10:20:30.123000');
     }
 
+    /**
+     * Those outside the test are recorded with the reason, and the report leaves them out.
+     */
+    public function recordsTheFallbackWithItsReason(): void
+    {
+        $tracker = new \Rasuvaeff\AbTesting\Tests\Support\RecordingTracker();
+        $abTesting = new AbTesting(new \Rasuvaeff\AbTesting\ConfigExperimentProvider([
+            'off' => ['variants' => ['control' => 1, 'green' => 1], 'fallbackVariant' => 'control', 'enabled' => false],
+            'phones' => [
+                'variants' => ['control' => 1, 'green' => 1],
+                'fallbackVariant' => 'control',
+                'targeting' => ['type' => 'attribute', 'attribute' => 'device', 'value' => 'phone'],
+            ],
+        ]), tracker: $tracker);
+
+        foreach (['off', 'phones'] as $experiment) {
+            $assignment = $abTesting->assign($experiment, 'user-1');
+            $abTesting->expose($assignment);
+            $abTesting->convert($assignment, 'purchase');
+        }
+
+        $reasons = [\Rasuvaeff\AbTesting\DecisionReason::FallbackDisabled, \Rasuvaeff\AbTesting\DecisionReason::FallbackTargetingMismatch];
+        Assert::same(array_column($tracker->exposures, 'reason'), $reasons);
+        Assert::same(array_column($tracker->conversions, 'reason'), $reasons);
+    }
+
     #[DataProvider('refusedTextProvider')]
     public function rejectsATextOutsideTheLimits(Closure $call, string $message): void
     {

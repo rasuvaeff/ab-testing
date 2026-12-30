@@ -21,7 +21,7 @@ composer require rasuvaeff/ab-testing
 - Targeting decides who takes part, not which variant they get. Attributes are compared strictly: `1`, `1.0` and `"1"` differ.
 - A built-in rule takes exactly its own keys: a second condition as an extra key (`'environment' => …` inside an `attribute` rule) throws. Combine conditions with `and`.
 - A store (`AssignmentStore`) keeps subjects in place when the weights change; only a new salt, a removed variant or weight 0 draws again.
-- Weights are not only a ratio: 1/1 instead of 50/50 is another allocation and, without a store, moves about half of the subjects. Salt, variants, weights and targeting make `allocationId`, and a report covers one allocation: any change of them starts the comparison anew, adding a variant with weight 0 included (it moves nobody).
+- Weights are not only a ratio: 1/1 instead of 50/50 is another allocation and, without a store, moves about half of the subjects. Salt, variants, weights and targeting make `allocationId`, and a report covers one allocation: any change of them starts the comparison anew (putting the old values back continues the old one; restart with a new salt), adding a variant with weight 0 included (it moves nobody).
 - Limits: names `[a-z][a-z0-9_-]*` up to 64; salt `[A-Za-z0-9._-]` up to 128; subject id, conversion key and refund key 1..190 bytes of UTF-8, goal 1..64 bytes, no U+0000 in any of them, else `InvalidArgumentException` (also when the experiment is off); weights are integers adding up to 1..1000000.
 - A long-running worker calls `$abTesting->experiments()->reset()` between requests.
 - Never put personal data into subject ids, keys or listed dimensions.

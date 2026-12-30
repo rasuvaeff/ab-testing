@@ -34,6 +34,17 @@ final class AssignmentContextTest
         Assert::same($context->getAttribute('returning'), expected: false);
     }
 
+    /**
+     * PHP turns such a name into an integer key.
+     */
+    public function withAttributeKeepsANameOfDigits(): void
+    {
+        $context = (new AssignmentContext(attributes: ['2026' => true]))->withAttribute('country', 'DE')->withAttribute('2027', value: false);
+
+        Assert::same($context->getAttributes(), ['2026' => true, 'country' => 'DE', '2027' => false]);
+        Assert::same($context->withAttribute('2026', value: false)->getAttribute('2026'), expected: false);
+    }
+
     public function withAttributeLeavesTheOriginalAlone(): void
     {
         $context = new AssignmentContext(environment: 'production', attributes: ['country' => 'DE', 'device' => 'phone']);

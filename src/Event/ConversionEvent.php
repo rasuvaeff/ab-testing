@@ -25,6 +25,9 @@ final readonly class ConversionEvent
     public DateTimeImmutable $occurredAt;
 
     /** @var non-empty-string */
+    public string $subjectId;
+
+    /** @var non-empty-string */
     public string $goal;
 
     /** @var non-empty-string|null */
@@ -33,7 +36,6 @@ final readonly class ConversionEvent
     /**
      * @param non-empty-string $experiment
      * @param non-empty-string $variant
-     * @param non-empty-string $subjectId
      * @param non-empty-string $allocationId
      * @param non-empty-string|null $exposureEventId the exposure it belongs to, when known
      * @param ?string $key the application's id of what happened, such as the order number
@@ -44,7 +46,7 @@ final readonly class ConversionEvent
         DateTimeImmutable $occurredAt,
         public string $experiment,
         public string $variant,
-        public string $subjectId,
+        string $subjectId,
         string $goal,
         public DecisionReason $reason,
         public AssignmentSource $source,
@@ -63,6 +65,7 @@ final readonly class ConversionEvent
 
         $this->eventId = Text::require($eventId, 'Event id');
         $this->occurredAt = Moment::normalise($occurredAt);
+        $this->subjectId = Text::require($subjectId, 'Subject id');
         $this->goal = Text::require($goal, 'Goal', Text::MAX_NAME_BYTES);
         $this->key = $key === null ? null : Text::require($key, 'Conversion key');
     }

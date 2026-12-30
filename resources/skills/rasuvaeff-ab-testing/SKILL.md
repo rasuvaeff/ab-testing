@@ -39,7 +39,8 @@ examples is in `vendor/rasuvaeff/ab-testing/llms.txt`; read it before writing co
 | Give a variant more traffic | Change the weights. With a store those already in stay where they are; the comparison starts anew, because a report covers one allocation |
 | Write the same shares with other numbers (50/50 as 1/1) | Do not: without a store about half of the subjects move, and it is a new allocation either way |
 | Add a variant with weight 0, such as `qa` for forcing | Before the test starts. Later it moves nobody, yet it is a new allocation: the report starts from zero, and with a store those already in are `carried_over` and stay out of it |
-| Restart from zero | A new `salt`: every subject is drawn again |
+| Restart from zero | A new `salt`: every subject is drawn again. Changing the weights and back is no restart: the old comparison goes on |
+| Record events through the log | The channel must let the level of `LoggerTracker` through (`info` by default) |
 | Add or narrow targeting | The comparison starts anew as well |
 
 Do not reuse the name of a finished experiment for another idea without a new salt:

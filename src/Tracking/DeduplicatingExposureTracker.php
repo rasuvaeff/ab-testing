@@ -7,6 +7,7 @@ namespace Rasuvaeff\AbTesting\Tracking;
 use Rasuvaeff\AbTesting\Event\ConversionEvent;
 use Rasuvaeff\AbTesting\Event\ExposureEvent;
 use Rasuvaeff\AbTesting\Event\RefundEvent;
+use Rasuvaeff\AbTesting\Exception\TrackingFailedException;
 
 /**
  * Records an exposure once for the lifetime of the object — one request, one
@@ -43,7 +44,15 @@ final class DeduplicatingExposureTracker implements EventTracker
             return $this->recorded[$key];
         }
 
-        $recorded = $this->tracker->trackExposure($event);
+        try {
+            $recorded = $this->tracker->trackExposure($event);
+        } catch (TrackingFailedException $failure) {
+            if ($failure->recorded instanceof ExposureEvent) {
+                $this->recorded[$key] = $failure->recorded;
+            }
+
+            throw $failure;
+        }
 
         if ($recorded instanceof ExposureEvent) {
             $this->recorded[$key] = $recorded;

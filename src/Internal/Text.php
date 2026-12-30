@@ -10,6 +10,9 @@ use InvalidArgumentException;
  * Limits of contract v1 for free text: they are checked where a value enters,
  * because a stored or delivered value can no longer be refused.
  *
+ * U+0000 is refused although it is valid UTF-8: PostgreSQL cuts a text at it,
+ * and two subjects would share one row.
+ *
  * @internal
  */
 final class Text
@@ -35,6 +38,10 @@ final class Text
 
         if (preg_match('//u', $value) !== 1) {
             throw new InvalidArgumentException(sprintf('%s must be valid UTF-8', $field));
+        }
+
+        if (str_contains($value, "\0")) {
+            throw new InvalidArgumentException(sprintf('%s must not contain U+0000', $field));
         }
 
         return $value;

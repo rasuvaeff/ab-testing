@@ -12,9 +12,10 @@ use Rasuvaeff\AbTesting\Internal\Text;
  * Decides which variant a subject gets. Records no event.
  *
  * The order of the checks is the contract (docs/contract-v1.md, section 6):
- * the switch first, so that switching off reaches everyone; then a forced
- * variant; then targeting; then the subject; only then the store, so that a
- * stored variant never brings back a subject targeting has excluded.
+ * an unknown experiment and a subject id outside the limits are errors in
+ * every case; then the switch, so that switching off reaches everyone; then a
+ * forced variant; then targeting; then the subject; only then the store, so
+ * that a stored variant never brings back a subject targeting has excluded.
  *
  * @api
  */
@@ -35,7 +36,8 @@ final readonly class AssignmentResolver
      *
      * @throws UnknownExperimentException
      * @throws UnknownVariantException when the forced variant does not exist
-     * @throws \InvalidArgumentException when the subject id is empty, too long or not UTF-8
+     * @throws \InvalidArgumentException when the subject id is empty, too long, not UTF-8
+     *     or has U+0000 in it, also when the experiment is switched off
      */
     public function assign(
         string $experiment,

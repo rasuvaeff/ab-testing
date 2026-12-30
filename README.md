@@ -81,13 +81,18 @@ resolved for a prefetch or for a branch nobody saw is not an exposure.
 
 | Method of `AbTesting` | What it does |
 |---|---|
-| `assign($experiment, $subjectId, $context, $forcedVariant)` | The variant. Throws `UnknownExperimentException`. Subject `null`: the fallback, nothing is recorded |
+| `assign($experiment, $subjectId, $context, $forcedVariant)` | The variant. Throws `UnknownExperimentException`. Subject `null`: the fallback, or the forced variant when one is passed; nothing is recorded |
 | `tryAssign(…)` | The same, `null` when the experiment does not exist: a page may outlive it |
 | `expose($assignment)` | Records that the variant was shown; `null` when nothing was recorded |
 | `convert($source, $goal, $key, $value, $context, $occurredAt)` | Records a goal for an assignment, an exposure or a receipt |
 | `refund($conversionKey, $refundKey, $value, $occurredAt)` | Records money given back |
 | `scoped($store)` | A copy for one request: a repeated exposure is recorded once |
 | `experiments()`, `store()` | The `ExperimentRegistry` and the store it was given |
+
+A subject id, a conversion key and a refund key are 1 to 190 bytes of valid
+UTF-8, a goal is 1 to 64 bytes, and none of them may hold U+0000. Anything else
+is an `InvalidArgumentException`, for a switched-off experiment too: nothing is
+cut to fit.
 
 ### Experiments
 
@@ -104,12 +109,19 @@ resolved for a prefetch or for a branch nobody saw is not an exposure.
 | Rule | Why |
 |---|---|
 | Names: `[a-z][a-z0-9_-]*`, 64 characters at most | They are stored with every event |
-| Weights: integers from 0, adding up to 1 … 1 000 000 | Only their ratio matters; 0 keeps the variant for forcing or as a fallback |
+| Weights: integers from 0, adding up to 1 … 1 000 000 | A variant gets its weight divided by the sum. The numbers count, not only their ratio: 1/1 instead of 50/50 keeps the shares, yet it is another allocation, and without a store about half of the subjects move. 0 keeps the variant for forcing or as a fallback |
 | Salt: `[A-Za-z0-9._-]`, 128 characters at most | A new salt draws every subject again |
-| An unknown key is an error | A misspelt `targeting` would open the experiment to everyone |
+| An unknown key is an error, in a definition and in a built-in targeting rule | A misspelt `targeting`, or a condition under a key the rule does not read, would open the experiment wider than meant |
 
 A switched-off experiment answers everyone with the fallback variant, a forced
 one included.
+
+The salt, the variants with their weights and targeting make one allocation,
+`Experiment::$allocationId`, and a report covers one allocation: changing any of
+them in a running test starts the comparison anew. A variant with weight 0 is
+part of it as well. Adding `'qa' => 0` moves nobody, yet the report of the new
+allocation starts empty, and with a store those already in are `carried_over`
+and stay out of it. Add such a variant before the test starts.
 
 Definitions may come from anywhere: implement `ExperimentProvider`.
 `ExperimentRegistry` reads it once; a long-running worker calls
@@ -216,9 +228,9 @@ $abTesting->convert(AssignmentReceipt::fromArray($row), 'purchase', key: $orderI
 
 | Class | What it does |
 |---|---|
-| `LoggerTracker` | One PSR-3 record per event: the message is the event type, the row is under `event` |
-| `CompositeTracker` | Calls every tracker, then throws one `TrackingFailedException` with all failures |
-| `FailSafeExposureTracker` | A failed exposure goes to the log instead of taking the page down; conversions and refunds still throw |
+| `LoggerTracker` | One PSR-3 record per event: the message is the event type, the row is under `event` in the context |
+| `CompositeTracker` | Calls every tracker, then throws one `TrackingFailedException` with all failures and, for an exposure, with the event the other trackers recorded (`$recorded`) |
+| `FailSafeExposureTracker` | A failed exposure goes to the log instead of taking the page down. It answers with the event a tracker of the `CompositeTracker` inside did record, and with `null` when none did. Conversions and refunds still throw |
 | `DeduplicatingExposureTracker` | Records an exposure once and answers a repeat with the first one; `scoped()` adds it |
 | `NullTracker` | Records nothing |
 
@@ -229,8 +241,20 @@ $tracker = new FailSafeExposureTracker(
 );
 ```
 
+Put the tracker your reports read first: `CompositeTracker` answers with the
+exposure of the first tracker that recorded it. When the outbox takes the
+exposure and the log fails, the exposure exists: `expose()` returns it, it has a
+receipt, and a repeat within the same `scoped()` object is not recorded again.
+
 Inside an open PostgreSQL transaction `FailSafeExposureTracker` does not help:
 after a failed statement the transaction is already broken.
+
+`LoggerTracker` with a log collector is delivery without a queue.
+[examples/vector.toml](examples/vector.toml) loads the log into ClickHouse. It
+reads a line that is a JSON object with the event type in `message` and the row
+under `event` (the context at the top level) or under `context.event` (Monolog
+`JsonFormatter`). Every other line of the same log, plain text or other JSON, is
+skipped; for another shape of the line change the transforms.
 
 ### One object per request
 

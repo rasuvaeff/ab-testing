@@ -104,6 +104,74 @@ final class RuleParserTest
             ['type' => 'or', 'rules' => [self::COUNTRY, ['type' => 'nope']]],
             'Unknown targeting rule type "nope"',
         ];
+        yield 'a second condition the rule does not read' => [
+            [...self::COUNTRY, 'environment' => ['production']],
+            'Unknown key "environment" in the "attribute" targeting rule',
+        ];
+        yield 'a misspelt key, before the missing one' => [
+            ['type' => 'attribute', 'atribute' => 'country', 'value' => 'DE'],
+            'Unknown key "atribute" in the "attribute" targeting rule',
+        ];
+        yield 'the first of two unknown keys' => [
+            [...self::COUNTRY, 'negate' => true, 'environment' => ['production']],
+            'Unknown key "negate" in the "attribute" targeting rule',
+        ];
+        yield 'an unknown key inside' => [
+            ['type' => 'not', 'rule' => [...self::COUNTRY, 'not' => true]],
+            'Unknown key "not" in the "attribute" targeting rule',
+        ];
+        yield 'a member without a name' => [
+            ['type' => 'and', 'rules' => [self::COUNTRY], self::COUNTRY],
+            'Unknown key "0" in the "and" targeting rule',
+        ];
+    }
+
+    #[DataProvider('builtInProvider')]
+    public function readsARecordWithExactlyTheKeysOfItsType(array $record): void
+    {
+        Assert::same((new RuleParser())->parse($record)->toArray(), $record);
+    }
+
+    /**
+     * A key of another rule is a condition the author believes is applied.
+     */
+    #[DataProvider('foreignKeyProvider')]
+    public function rejectsAKeyTheRuleDoesNotRead(array $record, string $type, string $key): void
+    {
+        Expect::exception(InvalidArgumentException::class)
+            ->withMessage(sprintf('Unknown key "%s" in the "%s" targeting rule', $key, $type));
+
+        (new RuleParser())->parse([...$record, $key => ['production']]);
+    }
+
+    public static function builtInProvider(): iterable
+    {
+        yield 'attribute' => [self::COUNTRY];
+        yield 'in' => [['type' => 'in', 'attribute' => 'country', 'values' => ['AT', 'DE']]];
+        yield 'not' => [['type' => 'not', 'rule' => self::COUNTRY]];
+        yield 'and' => [['type' => 'and', 'rules' => [self::COUNTRY]]];
+        yield 'or' => [['type' => 'or', 'rules' => [self::COUNTRY]]];
+        yield 'environment' => [['type' => 'environment', 'values' => ['production']]];
+    }
+
+    public static function foreignKeyProvider(): iterable
+    {
+        foreach (self::builtInProvider() as $type => [$record]) {
+            foreach (['attribute', 'value', 'values', 'rule', 'rules', 'environment', 'prefix'] as $key) {
+                if (!isset($record[$key])) {
+                    yield $type . ' with "' . $key . '"' => [$record, $type, $key];
+                }
+            }
+        }
+    }
+
+    public function leavesTheKeysOfACustomRuleToItsDecoder(): void
+    {
+        $rule = (new RuleParser(new PrefixRuleDecoder()))->parse(
+            ['type' => 'prefix', 'attribute' => 'page', 'prefix' => '/shop', 'values' => ['unread'], 'anything' => true],
+        );
+
+        Assert::true($rule->matches(new AssignmentContext(attributes: ['page' => '/shop/7'])));
     }
 
     public function usesDecodersForOtherTypes(): void

@@ -8,6 +8,9 @@ declare(strict_types=1);
  * output:
  *
  *     php examples/log-shipping.php >> /var/log/app/ab.log
+ *
+ * The log may hold other lines as well: the collector takes the events and
+ * skips the rest.
  */
 
 use Psr\Log\AbstractLogger;
@@ -20,7 +23,11 @@ use Rasuvaeff\AbTesting\Tracking\LoggerTracker;
 
 require __DIR__ . '/../vendor/autoload.php';
 
-// stands for any PSR-3 logger with a JSON formatter
+// Stands for a PSR-3 logger that writes one JSON object per line. `vector.toml`
+// reads two shapes: the context at the top level, as here ({"message": type,
+// "event": row}), and under `context`, as Monolog's JsonFormatter writes it
+// ({"message": type, "context": {"event": row}}). A formatter with another shape
+// needs its own two lines in the transforms.
 $logger = new class extends AbstractLogger {
     #[\Override]
     public function log($level, string|\Stringable $message, array $context = []): void

@@ -22,6 +22,9 @@ use Rasuvaeff\AbTesting\Internal\Text;
  */
 final readonly class AssignmentReceipt
 {
+    /** 9999-12-31 23:59:59.999 UTC: the last moment the time format of an event row can hold. */
+    private const int LAST_MILLISECOND = 253_402_300_799_999;
+
     /** @var non-empty-string */
     public string $exposureEventId;
 
@@ -77,13 +80,14 @@ final readonly class AssignmentReceipt
     /**
      * @param array<array-key, mixed> $data untrusted, even when the signature was good
      *
-     * @throws InvalidArgumentException when a field is missing or not what a receipt has
+     * @throws InvalidArgumentException when a field is missing or not what a receipt has;
+     *     a time is from 1970 to the end of the year 9999
      */
     public static function fromArray(array $data): self
     {
         $milliseconds = $data['at'] ?? null;
 
-        if (!\is_int($milliseconds) || $milliseconds < 0) {
+        if (!\is_int($milliseconds) || $milliseconds < 0 || $milliseconds > self::LAST_MILLISECOND) {
             throw new InvalidArgumentException('Receipt field "at" must be a time in milliseconds');
         }
 

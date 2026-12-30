@@ -7,6 +7,7 @@ namespace Rasuvaeff\AbTesting\Tests\Tracking;
 use Psr\Log\LogLevel;
 use Rasuvaeff\AbTesting\DecisionReason;
 use Rasuvaeff\AbTesting\Event\EventSerializer;
+use Rasuvaeff\AbTesting\Event\ExposureEvent;
 use Rasuvaeff\AbTesting\Exception\TrackingFailedException;
 use Rasuvaeff\AbTesting\Tests\Support\Events;
 use Rasuvaeff\AbTesting\Tests\Support\FailingTracker;
@@ -120,6 +121,8 @@ final class TrackersTest
         Assert::count($thrown->failures, 2);
         Assert::same($thrown->getPrevious(), $thrown->failures[0]);
         Assert::same($thrown->failures[1]->getMessage(), 'log is full');
+        // only an exposure has a recorded event to name
+        Assert::same($thrown->recorded, $last->exposures[0] ?? null);
     }
 
     public static function eventProvider(): iterable
@@ -127,6 +130,102 @@ final class TrackersTest
         yield 'exposure' => [static fn(EventTracker $tracker): mixed => $tracker->trackExposure(Events::exposure()), 'exposures'];
         yield 'conversion' => [static fn(EventTracker $tracker): mixed => $tracker->trackConversion(Events::conversion()), 'conversions'];
         yield 'refund' => [static fn(EventTracker $tracker): mixed => $tracker->trackRefund(Events::refund()), 'refunds'];
+    }
+
+    /**
+     * T4 beside T5: the failure of one tracker does not erase what another recorded.
+     *
+     * @param \Closure(ExposureEvent, ExposureEvent): list<EventTracker> $trackers
+     */
+    #[DataProvider('partlyRecordedProvider')]
+    public function compositeNamesTheRecordedExposureBesideTheFailures(\Closure $trackers, ?string $recorded, int $failures): void
+    {
+        $earlier = Events::exposure('earlier');
+        $later = Events::exposure('later');
+        $thrown = null;
+
+        try {
+            (new CompositeTracker(...$trackers($earlier, $later)))->trackExposure($later);
+        } catch (TrackingFailedException $failure) {
+            $thrown = $failure;
+        }
+
+        Assert::same($thrown?->recorded?->eventId, $recorded);
+        Assert::same($thrown?->recorded, match ($recorded) {
+            'earlier' => $earlier,
+            'later' => $later,
+            default => null,
+        });
+        Assert::count($thrown->failures, $failures);
+    }
+
+    public static function partlyRecordedProvider(): iterable
+    {
+        $remembering = static function (ExposureEvent $earlier): DeduplicatingExposureTracker {
+            $tracker = new DeduplicatingExposureTracker(new RecordingTracker());
+            $tracker->trackExposure($earlier);
+
+            return $tracker;
+        };
+
+        yield 'recorded, then a failure' => [
+            static fn(): array => [new RecordingTracker(), new FailingTracker()],
+            'later',
+            1,
+        ];
+        yield 'a failure, then recorded' => [
+            static fn(): array => [new FailingTracker(), new RecordingTracker()],
+            'later',
+            1,
+        ];
+        yield 'the first that recorded, not the last' => [
+            static fn(ExposureEvent $earlier): array => [new FailingTracker(), $remembering($earlier), new RecordingTracker()],
+            'earlier',
+            1,
+        ];
+        yield 'nobody recorded' => [
+            static fn(): array => [new FailingTracker(), new NullTracker(), new FailingTracker()],
+            null,
+            2,
+        ];
+        yield 'recorded inside a composite that failed' => [
+            static fn(): array => [new CompositeTracker(new RecordingTracker(), new FailingTracker()), new NullTracker()],
+            'later',
+            1,
+        ];
+        yield 'recorded before a composite that failed with another event' => [
+            static fn(ExposureEvent $earlier): array => [
+                new RecordingTracker(),
+                new CompositeTracker($remembering($earlier), new FailingTracker()),
+            ],
+            'later',
+            1,
+        ];
+        yield 'recorded before a composite that recorded nothing' => [
+            static fn(): array => [new RecordingTracker(), new CompositeTracker(new FailingTracker())],
+            'later',
+            1,
+        ];
+        yield 'recorded inside a composite that failed, before another' => [
+            static fn(ExposureEvent $earlier): array => [
+                new CompositeTracker(new FailingTracker(), new RecordingTracker()),
+                $remembering($earlier),
+            ],
+            'later',
+            1,
+        ];
+    }
+
+    public function compositeCallsTheTrackersAfterTheOneThatRecorded(): void
+    {
+        $second = new RecordingTracker();
+        $third = new RecordingTracker();
+        $exposure = Events::exposure();
+
+        (new CompositeTracker(new RecordingTracker(), $second, new NullTracker(), $third))->trackExposure($exposure);
+
+        Assert::same($second->exposures, [$exposure]);
+        Assert::same($third->exposures, [$exposure]);
     }
 
     public function failSafeLogsALostExposure(): void
@@ -141,6 +240,60 @@ final class TrackersTest
         Assert::same($logger->records[0]['context']['experiment'], 'checkout');
         Assert::same($logger->records[0]['context']['event_id'], 'exposure-1');
         Assert::instanceOf($logger->records[0]['context']['exception'], RuntimeException::class);
+    }
+
+    /**
+     * The wiring of the README: the queue took the exposure, the log did not.
+     */
+    public function failSafeAnswersWithTheExposureAnotherTrackerRecorded(): void
+    {
+        $primary = new RecordingTracker();
+        $logger = new RecordingLogger();
+        $tracker = new FailSafeExposureTracker(new CompositeTracker($primary, new FailingTracker('log is full')), $logger);
+        $exposure = Events::exposure();
+
+        Assert::same($tracker->trackExposure($exposure), $exposure);
+        Assert::same($primary->exposures, [$exposure]);
+        Assert::count($logger->records, 1);
+        Assert::same($logger->records[0]['level'], 'error');
+        Assert::same($logger->records[0]['message'], 'A/B exposure was recorded, but not by every tracker');
+        Assert::same(array_keys($logger->records[0]['context']), ['experiment', 'event_id', 'exception']);
+        Assert::same($logger->records[0]['context']['experiment'], 'checkout');
+        Assert::same($logger->records[0]['context']['event_id'], 'exposure-1');
+        Assert::instanceOf($logger->records[0]['context']['exception'], TrackingFailedException::class);
+        Assert::same($logger->records[0]['context']['exception']->getMessage(), 'Tracking failed in 1 tracker(s): log is full');
+    }
+
+    public function failSafeLogsAnExposureNoTrackerRecorded(): void
+    {
+        $logger = new RecordingLogger();
+        $tracker = new FailSafeExposureTracker(new CompositeTracker(new FailingTracker(), new NullTracker()), $logger);
+
+        Assert::null($tracker->trackExposure(Events::exposure()));
+        Assert::count($logger->records, 1);
+        Assert::same($logger->records[0]['level'], 'error');
+        Assert::same($logger->records[0]['message'], 'A/B exposure was not recorded');
+        Assert::same($logger->records[0]['context']['event_id'], 'exposure-1');
+        Assert::instanceOf($logger->records[0]['context']['exception'], TrackingFailedException::class);
+    }
+
+    /**
+     * T4: within one request the repeat gets the receipt of the exposure that
+     * exists, and the tracker that took it is not given a second one.
+     */
+    public function aRepeatAfterAPartialFailureIsNotRecordedAgain(): void
+    {
+        $primary = new RecordingTracker();
+        $logger = new RecordingLogger();
+        $tracker = new DeduplicatingExposureTracker(
+            new FailSafeExposureTracker(new CompositeTracker($primary, new FailingTracker()), $logger),
+        );
+        $first = Events::exposure('first');
+
+        Assert::same($tracker->trackExposure($first), $first);
+        Assert::same($tracker->trackExposure(Events::exposure('second')), $first);
+        Assert::same($primary->exposures, [$first]);
+        Assert::count($logger->records, 1);
     }
 
     public function failSafePassesEverythingOn(): void

@@ -100,6 +100,26 @@ final class ConfigExperimentProviderTest
             [...$valid, 'targeting' => false],
             'Invalid targeting in experiment "checkout": A targeting rule must be an array with a "type", got bool',
         ];
+        yield 'targeting with a key the rule does not read' => [
+            [...$valid, 'targeting' => ['type' => 'attribute', 'attribute' => 'country', 'value' => 'DE', 'environment' => ['production']]],
+            'Invalid targeting in experiment "checkout": Unknown key "environment" in the "attribute" targeting rule',
+        ];
+        yield 'attribute value without a canonical form' => [
+            [...$valid, 'targeting' => ['type' => 'attribute', 'attribute' => 'country', 'value' => NAN]],
+            'Invalid targeting in experiment "checkout": NaN and infinity have no canonical form',
+        ];
+        yield 'attribute value in broken UTF-8' => [
+            [...$valid, 'targeting' => ['type' => 'attribute', 'attribute' => 'country', 'value' => "\xFF"]],
+            'Invalid targeting in experiment "checkout": Only valid UTF-8 has a canonical form',
+        ];
+        yield 'one of the values without a canonical form' => [
+            [...$valid, 'targeting' => ['type' => 'in', 'attribute' => 'country', 'values' => [NAN]]],
+            'Invalid targeting in experiment "checkout": NaN and infinity have no canonical form',
+        ];
+        yield 'attribute name in broken UTF-8' => [
+            [...$valid, 'targeting' => ['type' => 'in', 'attribute' => "\xFF", 'values' => ['DE']]],
+            'Invalid targeting in experiment "checkout": Only valid UTF-8 has a canonical form',
+        ];
     }
 
     public function rejectsAListOfExperiments(): void

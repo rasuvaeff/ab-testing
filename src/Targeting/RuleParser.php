@@ -10,11 +10,24 @@ use InvalidArgumentException;
  * Turns the record of a rule — from a PHP config or a JSON column — into the
  * rule. The format is the same for both.
  *
+ * A built-in rule takes exactly its own keys. Any other key is an error: a
+ * condition written under a key the rule does not read would otherwise be
+ * dropped, and the experiment would be open wider than its author meant. A
+ * {@see RuleDecoder} decides about the keys of its own type.
+ *
  * @api
  */
 final readonly class RuleParser
 {
-    private const array BUILT_IN = ['attribute', 'in', 'not', 'and', 'or', 'environment'];
+    /** Built-in types and the keys of their records. */
+    private const array KEYS = [
+        'attribute' => ['type', 'attribute', 'value'],
+        'in' => ['type', 'attribute', 'values'],
+        'not' => ['type', 'rule'],
+        'and' => ['type', 'rules'],
+        'or' => ['type', 'rules'],
+        'environment' => ['type', 'values'],
+    ];
 
     private const int MAX_DEPTH = 32;
 
@@ -28,7 +41,7 @@ final readonly class RuleParser
         foreach ($decoders as $decoder) {
             $type = $decoder->type();
 
-            if (\in_array($type, self::BUILT_IN, strict: true) || isset($byType[$type])) {
+            if (isset(self::KEYS[$type]) || isset($byType[$type])) {
                 throw new InvalidArgumentException(sprintf('Targeting rule type "%s" is already taken', $type));
             }
 
@@ -60,6 +73,14 @@ final readonly class RuleParser
 
         /** @var array<string, mixed> $record */
         $type = $this->text($record, 'type', 'targeting');
+        $unknown = array_diff(array_keys($record), self::KEYS[$type] ?? array_keys($record));
+
+        if ($unknown !== []) {
+            throw new InvalidArgumentException(
+                sprintf('Unknown key "%s" in the "%s" targeting rule', reset($unknown), $type),
+            );
+        }
+
         $parse = fn(mixed $nested): TargetingRule => $this->parseAt($nested, $depth + 1);
 
         return match ($type) {

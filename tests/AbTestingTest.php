@@ -255,15 +255,15 @@ final class AbTestingTest
         Assert::same($refund->occurredAt->format('Y-m-d H:i:s.u'), '2026-12-29 10:20:30.123000');
     }
 
-    #[DataProvider('emptyKeyProvider')]
-    public function rejectsAnEmptyKey(Closure $call, string $message): void
+    #[DataProvider('refusedTextProvider')]
+    public function rejectsATextOutsideTheLimits(Closure $call, string $message): void
     {
         Expect::exception(InvalidArgumentException::class)->withMessage($message);
 
         $call($this->abTesting());
     }
 
-    public static function emptyKeyProvider(): iterable
+    public static function refusedTextProvider(): iterable
     {
         $value = new ConversionValue(minor: 1, currency: 'EUR');
 
@@ -282,6 +282,26 @@ final class AbTestingTest
         yield 'refunded conversion' => [
             static fn(AbTesting $abTesting): mixed => $abTesting->refund('', '1', $value),
             'Conversion key must not be empty',
+        ];
+        yield 'conversion key with U+0000' => [
+            static fn(AbTesting $abTesting): mixed => $abTesting->convert(Events::assignment(), 'purchase', key: "order\x00-1"),
+            'Conversion key must not contain U+0000',
+        ];
+        yield 'goal with U+0000' => [
+            static fn(AbTesting $abTesting): mixed => $abTesting->convert(Events::assignment(), "pur\x00chase"),
+            'Goal must not contain U+0000',
+        ];
+        yield 'refund key with U+0000' => [
+            static fn(AbTesting $abTesting): mixed => $abTesting->refund('order-1', "1\x00", $value),
+            'Refund key must not contain U+0000',
+        ];
+        yield 'refunded conversion with U+0000' => [
+            static fn(AbTesting $abTesting): mixed => $abTesting->refund("order\x00-1", '1', $value),
+            'Conversion key must not contain U+0000',
+        ];
+        yield 'subject with U+0000' => [
+            static fn(AbTesting $abTesting): mixed => $abTesting->assign('checkout', "user\x00-1"),
+            'Subject id must not contain U+0000',
         ];
     }
 

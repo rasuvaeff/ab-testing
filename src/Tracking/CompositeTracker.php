@@ -13,7 +13,8 @@ use Throwable;
 
 /**
  * Sends every event to all trackers. A tracker that fails does not stop the
- * ones after it: all are called, then one exception carries every failure.
+ * ones after it: all are called, then one exception carries every failure and,
+ * for an exposure, the event the others did record.
  *
  * @api
  */
@@ -30,18 +31,33 @@ final readonly class CompositeTracker implements EventTracker
     /**
      * Returns what the first tracker that recorded the exposure says about it:
      * put the one your reports read first.
+     *
+     * @throws TrackingFailedException when a tracker failed; its `$recorded` is
+     *     what this method would have returned
      */
     #[\Override]
     public function trackExposure(ExposureEvent $event): ?ExposureEvent
     {
         $recorded = null;
+        $failures = [];
 
-        $this->each(static function (EventTracker $tracker) use ($event, &$recorded): void {
-            $result = $tracker->trackExposure($event);
-            $recorded ??= $result;
-        });
+        foreach ($this->trackers as $tracker) {
+            try {
+                $result = $tracker->trackExposure($event);
+                $recorded ??= $result;
+            } catch (TrackingFailedException $failure) {
+                // a composite inside this one: what it did record is recorded
+                $failures[] = $failure;
+                $recorded ??= $failure->recorded;
+            } catch (Throwable $failure) {
+                $failures[] = $failure;
+            }
+        }
 
-        /** @var ?ExposureEvent $recorded */
+        if ($failures !== []) {
+            throw new TrackingFailedException($failures, $recorded);
+        }
+
         return $recorded;
     }
 

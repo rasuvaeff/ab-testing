@@ -13,12 +13,16 @@ contract, not a fix.
 |---|---|
 | Experiment name, variant name | `[a-z][a-z0-9_-]*`, at most 64 characters |
 | Salt | `[A-Za-z0-9._-]+`, at most 128 characters; the experiment name when not set |
-| Subject id | valid UTF-8, 1 to 190 bytes, any characters |
-| Conversion key, refund key | valid UTF-8, 1 to 190 bytes; no personal data in it |
-| Goal | valid UTF-8, 1 to 64 bytes |
+| Subject id | valid UTF-8, 1 to 190 bytes, any characters but U+0000 |
+| Conversion key, refund key | valid UTF-8, 1 to 190 bytes, no U+0000; no personal data in it |
+| Goal | valid UTF-8, 1 to 64 bytes, no U+0000 |
 | Weight | integer, 0 or more; the sum over the variants is 1 to 1 000 000 |
 | Amount | integer in minor units, 0 to 9 007 199 254 740 991 (the largest integer every JSON reader keeps exact) |
 | Currency | three upper-case letters, ISO 4217 |
+
+U+0000 is valid UTF-8 and still not allowed in any text above: a store may cut
+a value at it, and two subjects, or two orders, would then be one. A value
+outside these limits is refused where it enters, never shortened.
 
 ## 2. Variant of a subject
 
@@ -63,6 +67,11 @@ Values are compared strictly: type and value. The order inside `values` and
 their canonical JSON, without duplicates. Reordering a list in a config
 therefore changes nothing.
 
+A record of these rules has exactly the keys shown. Any other key is an error,
+as an unknown key of an experiment is: a condition under a key the rule does not
+read would be dropped without a word. A rule type of the application decides
+about its own keys.
+
 ## 5. Allocation id
 
 The identity of one way of splitting the traffic: the fingerprint of the
@@ -92,9 +101,21 @@ experiment off and on again continues the same allocation.
 | `store` | read from a store; it was drawn in the current allocation |
 | `carried_over` | read from a store; it was drawn in an earlier allocation and kept |
 
-A switched-off experiment answers with the fallback variant before anything
-else is looked at, a forced variant included. A forced variant skips targeting
-and the store. Nothing is recorded for an assignment without a subject.
+The checks come in this order:
+
+1. The experiment exists, and the subject id, when there is one, is within the
+   limits of section 1. Otherwise the call is an error, whether the experiment
+   is on or off.
+2. A switched-off experiment answers with the fallback variant, a forced
+   variant included.
+3. A forced variant is returned as `forced`; one the experiment does not have
+   is an error. It skips targeting and the store, and it is returned when there
+   is no subject as well.
+4. Targeting that does not match gives the fallback variant.
+5. No subject gives the fallback variant.
+6. The store, then the draw.
+
+Nothing is recorded for an assignment without a subject, whatever its reason.
 
 A stored variant is kept while the experiment is on, targeting matches, the
 variant still exists with a weight above zero, and the salt is the one it was
@@ -122,8 +143,14 @@ Row of a refund, message type `ab.refund.v1`, table `ab_refunds`:
 
 `v` (1), `event_id`, `occurred_at`, `conversion_key`, `value_minor`, `currency`
 
-- `variant_weight` and `total_weight` are the weights the decision was made
-  with, so the share check needs no access to the experiment definition.
+- `variant_weight` and `total_weight` are for information only: the weight of
+  the variant and the sum of the weights in the definition as it was when the
+  decision was made. For an `assigned` decision that is `computed` or `store`
+  these are the weights of the draw. For `carried_over` they are the weights at
+  the time of the decision, not the ones the variant was drawn with. For a
+  forced or a fallback variant there was no draw. No report of the family reads
+  them: a share check is given the planned weights of the allocation it looks
+  at.
 - `value_minor` is `null` when the conversion has no amount; that is not zero.
   `currency` is then the empty string. `exposure_event_id`, `conversion_key`
   and `environment` are the empty string when there is none.
@@ -158,9 +185,14 @@ A signed value is `payload "." signature`.
 | Value | Purpose | JSON document |
 |---|---|---|
 | Exposure receipt | `ab-testing.receipt.v1` | `{"a": allocation id, "at": exposure time in Unix milliseconds, "e": experiment, "id": exposure event id, "r": decision reason, "s": subject id, "src": assignment source, "v": variant}` |
+| Subject cookie | `ab-testing.subject.v1:` + cookie name | `{"id": visitor id}`, the id being 32 lowercase hexadecimal characters |
 | Assignment cookie | `ab-testing.assignments.v1:` + cookie name | `{"s": fingerprint of the subject id, "x": [[experiment, variant, fingerprint of the salt, allocation id], …]}`, the oldest entry first |
 
-The purpose keeps one kind of value from being accepted as the other, and a
-cookie from being accepted under another name. A receipt is refused once it is
-older than the accepting side allows. Assignments bound to another subject are
-ignored.
+The purpose keeps one kind of value from being accepted as another, and a
+cookie from being accepted under another name. A value with a good signature
+whose document does not have the shape above is treated as absent, never as an
+error. A subject cookie without a good signature, or with an `id` of another
+form, is treated as absent and the visitor gets a new id: the only ids taken
+from a browser are the ones the accepting side has issued. A receipt is refused
+once it is older than the accepting side allows. Assignments bound to another
+subject are ignored.

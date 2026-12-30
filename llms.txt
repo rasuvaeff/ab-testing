@@ -16,11 +16,13 @@ composer require rasuvaeff/ab-testing
 - A conversion with an amount needs `key` (the order number). Repeat with the same key AND the same `occurredAt`.
 - Amounts are integers in minor units (`ConversionValue`). No amount is not zero.
 - Report every refund by the order key; no subject and no receipt are needed.
-- No stable subject (no cookie consent)? Pass `null`, not a random id: fallback variant, `expose()` and `convert()` record nothing and return `null`.
+- No stable subject (no cookie consent)? Pass `null`, not a random id: fallback variant (a forced variant is still returned, reason `forced`), `expose()` and `convert()` record nothing and return `null`.
 - A switched-off experiment answers with the fallback even when a variant is forced.
 - Targeting decides who takes part, not which variant they get. Attributes are compared strictly: `1`, `1.0` and `"1"` differ.
+- A built-in rule takes exactly its own keys: a second condition as an extra key (`'environment' => …` inside an `attribute` rule) throws. Combine conditions with `and`.
 - A store (`AssignmentStore`) keeps subjects in place when the weights change; only a new salt, a removed variant or weight 0 draws again.
-- Limits: names `[a-z][a-z0-9_-]*` up to 64; salt `[A-Za-z0-9._-]` up to 128; subject id and keys up to 190 bytes of UTF-8; weights are integers adding up to 1..1000000.
+- Weights are not only a ratio: 1/1 instead of 50/50 is another allocation and, without a store, moves about half of the subjects. Salt, variants, weights and targeting make `allocationId`, and a report covers one allocation: any change of them starts the comparison anew, adding a variant with weight 0 included (it moves nobody).
+- Limits: names `[a-z][a-z0-9_-]*` up to 64; salt `[A-Za-z0-9._-]` up to 128; subject id, conversion key and refund key 1..190 bytes of UTF-8, goal 1..64 bytes, no U+0000 in any of them, else `InvalidArgumentException` (also when the experiment is off); weights are integers adding up to 1..1000000.
 - A long-running worker calls `$abTesting->experiments()->reset()` between requests.
 - Never put personal data into subject ids, keys or listed dimensions.
 
@@ -114,8 +116,16 @@ interface EventTracker { // Tracking\
 ```
 
 Trackers (`Tracking\`): `LoggerTracker`, `CompositeTracker` (calls all, then one
-`TrackingFailedException`), `FailSafeExposureTracker` (a lost exposure is logged,
-conversions and refunds throw), `DeduplicatingExposureTracker`, `NullTracker`.
+`TrackingFailedException` with `$failures` and `?ExposureEvent $recorded`, the
+exposure the other trackers did record; put the tracker the reports read first),
+`FailSafeExposureTracker` (a failed exposure is logged; it returns the event a
+tracker of the composite inside recorded, else `null`; conversions and refunds
+throw), `DeduplicatingExposureTracker`, `NullTracker`.
+
+`LoggerTracker` calls `log($level, 'ab.exposure.v1', ['event' => $row])`. The
+Vector configuration of the package (`examples/vector.toml` in its repository)
+reads a JSON line with the event type in `message` and the row under `event` or
+under `context.event` (Monolog `JsonFormatter`); every other line is skipped.
 
 `Event\EventSerializer` turns an event into its row: `exposure()`,
 `conversion()`, `refund()`. Message types: `Event\EventType` —

@@ -79,6 +79,19 @@ final class AssignmentResolverTest
         yield 'empty' => ['', 'Subject id must not be empty'];
         yield 'too long' => [str_repeat('x', 191), 'Subject id must be at most 190 bytes, got 191'];
         yield 'broken UTF-8' => ["\xC3", 'Subject id must be valid UTF-8'];
+        yield 'U+0000' => ["user\x00-1", 'Subject id must not contain U+0000'];
+    }
+
+    /**
+     * The limits come before the switch: an id no store could keep is an
+     * error in every state of the experiment.
+     */
+    #[DataProvider('invalidSubjectProvider')]
+    public function rejectsASubjectOfASwitchedOffExperimentToo(string $subject, string $message): void
+    {
+        Expect::exception(InvalidArgumentException::class)->withMessage($message);
+
+        $this->resolver($this->experiment(enabled: false))->assign('checkout', $subject);
     }
 
     /**

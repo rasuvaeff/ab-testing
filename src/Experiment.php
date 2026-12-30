@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Rasuvaeff\AbTesting;
 
+use InvalidArgumentException;
 use Rasuvaeff\AbTesting\Exception\InvalidExperimentException;
 use Rasuvaeff\AbTesting\Internal\CanonicalJson;
 use Rasuvaeff\AbTesting\Targeting\TargetingRule;
@@ -52,6 +53,8 @@ final readonly class Experiment
      *     definitions come from configs and databases, where a docblock stops
      *     nothing: a negative or fractional weight would silently change the split
      * @param ?string $salt null uses the name. A new salt draws every subject again
+     *
+     * @throws InvalidExperimentException
      */
     public function __construct(
         string $name,
@@ -114,12 +117,23 @@ final readonly class Experiment
         $this->fallbackVariant = $fallbackVariant;
         $this->variants = $weights;
         $this->totalWeight = $total;
-        $this->allocationId = CanonicalJson::fingerprint(CanonicalJson::encode([
-            'v' => 1,
-            'salt' => $salt,
-            'variants' => $weights,
-            'targeting' => $targeting?->toArray(),
-        ]));
+
+        try {
+            $allocation = CanonicalJson::encode([
+                'v' => 1,
+                'salt' => $salt,
+                'variants' => $weights,
+                'targeting' => $targeting?->toArray(),
+            ]);
+        } catch (InvalidArgumentException $failure) {
+            // the salt and the weights are checked above: only the record of a rule can fail
+            throw new InvalidExperimentException(
+                message: sprintf('Invalid targeting in experiment "%s": %s', $name, $failure->getMessage()),
+                previous: $failure,
+            );
+        }
+
+        $this->allocationId = CanonicalJson::fingerprint($allocation);
     }
 
     /**

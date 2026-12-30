@@ -37,6 +37,8 @@ examples is in `vendor/rasuvaeff/ab-testing/llms.txt`; read it before writing co
 | Stop it | `enabled: false`. Everyone gets the fallback, forced variants included |
 | Continue it | `enabled: true`: the same allocation goes on |
 | Give a variant more traffic | Change the weights. With a store those already in stay where they are; the comparison starts anew, because a report covers one allocation |
+| Write the same shares with other numbers (50/50 as 1/1) | Do not: without a store about half of the subjects move, and it is a new allocation either way |
+| Add a variant with weight 0, such as `qa` for forcing | Before the test starts. Later it moves nobody, yet it is a new allocation: the report starts from zero, and with a store those already in are `carried_over` and stay out of it |
 | Restart from zero | A new `salt`: every subject is drawn again |
 | Add or narrow targeting | The comparison starts anew as well |
 
@@ -59,6 +61,20 @@ Look at `Assignment::$reason` and `$source`:
 
 ## Common mistakes
 
+- A second condition written as an extra key of a rule, such as `environment`
+  inside an `attribute` rule: a built-in rule takes exactly its own keys, so
+  this is an error. Wrap the two rules in `and`.
+- The log or metrics tracker first in a `CompositeTracker`: `expose()` answers
+  with the exposure of the first tracker that recorded it. Put the one the
+  reports read first, and wrap the composite in `FailSafeExposureTracker` so
+  that a failure of the others keeps the receipt.
+- A log collector that forwards every line: with `LoggerTracker` a line is an
+  event only when it is a JSON object with the event type in `message` and the
+  row under `event` or `context.event` (Monolog `JsonFormatter`). Drop the rest
+  in the collector, as `examples/vector.toml` in the repository of the package
+  does: one line with unknown fields makes ClickHouse refuse the whole batch.
+- U+0000 in a subject id, a key or a goal: refused with
+  `InvalidArgumentException`, like an empty or too long value.
 - A device or a page as a targeting attribute with a signed-in user as the
   subject: the same person is in the experiment on one device and out on another.
 - One `AbTesting` for all requests of a worker without `scoped()` and without

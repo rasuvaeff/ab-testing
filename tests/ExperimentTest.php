@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace Rasuvaeff\AbTesting\Tests;
 
+use InvalidArgumentException;
 use Rasuvaeff\AbTesting\Exception\InvalidExperimentException;
 use Rasuvaeff\AbTesting\Experiment;
 use Rasuvaeff\AbTesting\Targeting\AttributeRule;
+use Rasuvaeff\AbTesting\Targeting\NotRule;
+use Rasuvaeff\AbTesting\Targeting\TargetingRule;
 use Rasuvaeff\AbTesting\Tests\Support\Generators;
+use Rasuvaeff\AbTesting\Tests\Support\PrefixRule;
 use Rasuvaeff\PropertyTesting\ArbitraryInterface;
 use Rasuvaeff\PropertyTesting\Classify;
 use Rasuvaeff\PropertyTesting\Gen;
@@ -239,6 +243,36 @@ final class ExperimentTest
             $id(['control' => 50, 'blue' => 50]),
             $id(['control' => 50, 'green' => 50], new AttributeRule('country', 'DE')),
         ]), 5);
+    }
+
+    /**
+     * A rule whose record cannot be hashed is an invalid definition like any
+     * other: the same exception, with the name of the experiment.
+     */
+    #[DataProvider('targetingWithoutACanonicalFormProvider')]
+    public function namesTheExperimentWhenTargetingHasNoCanonicalForm(TargetingRule $targeting, string $reason): void
+    {
+        $thrown = null;
+
+        try {
+            new Experiment(name: 'checkout', variants: ['control' => 1], fallbackVariant: 'control', targeting: $targeting);
+        } catch (InvalidExperimentException $failure) {
+            $thrown = $failure;
+        }
+
+        Assert::same($thrown?->getMessage(), 'Invalid targeting in experiment "checkout": ' . $reason);
+        Assert::instanceOf($thrown->getPrevious(), InvalidArgumentException::class);
+        Assert::same($thrown->getPrevious()->getMessage(), $reason);
+    }
+
+    public static function targetingWithoutACanonicalFormProvider(): iterable
+    {
+        yield 'NaN as the value' => [new AttributeRule('country', NAN), 'NaN and infinity have no canonical form'];
+        yield 'infinity as the value' => [new AttributeRule('age', INF), 'NaN and infinity have no canonical form'];
+        yield 'broken UTF-8 as the value' => [new AttributeRule('country', "\xFF"), 'Only valid UTF-8 has a canonical form'];
+        yield 'broken UTF-8 as the attribute' => [new AttributeRule("\xFF", 'DE'), 'Only valid UTF-8 has a canonical form'];
+        yield 'inside another rule' => [new NotRule(new AttributeRule('country', NAN)), 'NaN and infinity have no canonical form'];
+        yield 'a rule of the application' => [new PrefixRule('page', "/shop\xFF"), 'Only valid UTF-8 has a canonical form'];
     }
 
     public function saltFingerprintFollowsTheSalt(): void

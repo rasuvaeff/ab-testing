@@ -104,6 +104,8 @@ final readonly class AbTesting
      *
      * @throws Exception\UnknownExperimentException {@see tryAssign()} returns null instead
      * @throws Exception\UnknownVariantException when the forced variant does not exist
+     * @throws \InvalidArgumentException when the subject id is empty, above 190 bytes, not
+     *     UTF-8 or has U+0000 in it, also when the experiment is switched off
      */
     public function assign(
         string $experiment,

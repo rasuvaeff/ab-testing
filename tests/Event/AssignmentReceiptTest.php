@@ -92,6 +92,10 @@ final class AssignmentReceiptTest
         yield 'no time' => [['at' => null], 'Receipt field "at" must be a time in milliseconds'];
         yield 'time as text' => [['at' => '1'], 'Receipt field "at" must be a time in milliseconds'];
         yield 'time before 1970' => [['at' => -1], 'Receipt field "at" must be a time in milliseconds'];
+        yield 'time in the year 10000' => [['at' => 253_402_300_800_000], 'Receipt field "at" must be a time in milliseconds'];
+        yield 'time that would wrap around' => [['at' => 99_999_999_999_999_999], 'Receipt field "at" must be a time in milliseconds'];
+        yield 'largest integer as the time' => [['at' => PHP_INT_MAX], 'Receipt field "at" must be a time in milliseconds'];
+        yield 'subject with U+0000' => [['s' => "user\x00-1"], 'Subject id must not contain U+0000'];
         yield 'unknown reason' => [['r' => 'because'], 'Receipt field "r" is not a decision reason'];
         yield 'unknown source' => [['src' => 'air'], 'Receipt field "src" is not an assignment source'];
         yield 'subject as a number' => [['s' => 7], 'Receipt field "s" must be a string'];
@@ -106,6 +110,14 @@ final class AssignmentReceiptTest
     public function acceptsTheFirstMillisecondOf1970(): void
     {
         Assert::same(AssignmentReceipt::fromArray([...self::DATA, 'at' => 0])->toArray()['at'], 0);
+    }
+
+    public function acceptsTheLastMillisecondTheTimeFormatHolds(): void
+    {
+        $receipt = AssignmentReceipt::fromArray([...self::DATA, 'at' => 253_402_300_799_999]);
+
+        Assert::same($receipt->exposedAt->format('Y-m-d H:i:s.v'), '9999-12-31 23:59:59.999');
+        Assert::same($receipt->toArray()['at'], 253_402_300_799_999);
     }
 
     public function rejectsNothingAtAll(): void

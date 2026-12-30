@@ -55,9 +55,10 @@ make release-check
 
 ## Invariants & gotchas
 
-- **The order in `AssignmentResolver` is the contract:** switch, forced variant,
-  targeting, subject, store. The switch reaches everyone; a stored variant never brings
-  back a subject targeting has excluded.
+- **The order in `AssignmentResolver` is the contract:** the limits of the
+  subject id, switch, forced variant, targeting, subject, store. The switch
+  reaches everyone; a stored variant never brings back a subject targeting has
+  excluded.
 - **`assign()` records nothing.** An exposure is recorded by `expose()` only.
 - **No subject is `null`, never a random id:** a random one is a new participant
   on every request. Nothing is recorded for it.
@@ -67,6 +68,16 @@ make release-check
   the allocation id does not depend on `serialize_precision`.
 - **Rules describe themselves without order:** `values` and `rules` are sorted
   in the constructor, so reordering a config does not start a new allocation.
+- **A built-in rule record takes exactly its own keys** (`RuleParser::KEYS`): a
+  key the rule does not read is an error, not something to skip. A `RuleDecoder`
+  decides about the keys of its own type.
+- **A `CompositeTracker` that fails still says what was recorded:**
+  `TrackingFailedException::$recorded`. `FailSafeExposureTracker` returns it, so
+  a recorded exposure never loses its receipt to the failure of another tracker.
+- **`examples/vector.toml` drops what is not an event with `abort`.** A line
+  that reaches a ClickHouse sink with a field the table does not have makes the
+  server refuse the whole batch. After a change, run it with a real Vector
+  against a log that mixes events with plain text and other JSON.
 - A new event field is a new event type (`ab.exposure.v2`): a queue exporter
   refuses a message without a column its route names.
 - Code: `declare(strict_types=1)`, `final readonly class`, `#[\Override]`,

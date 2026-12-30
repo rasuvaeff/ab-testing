@@ -5,6 +5,17 @@
 # rasuvaeff/ab-testing-clickhouse, the same rows a queue would deliver. Nothing
 # in the PHP request touches ClickHouse.
 #
+# A line is read when it is a JSON object whose `message` is the event type and
+# whose row is an object under `event` or under `context.event`:
+#
+#   {"message":"ab.exposure.v1","event":{…}, …}               context at the top level
+#   {"message":"ab.exposure.v1","context":{"event":{…}}, …}   Monolog JsonFormatter
+#
+# The log may hold anything else next to the events. A line of plain text, other
+# JSON, or an event type without a row is dropped here and never reaches
+# ClickHouse: one field the table does not know would make the server refuse the
+# whole batch, the events in it included.
+#
 # Run with: vector --config examples/vector.toml
 
 [sources.app_logs]
@@ -18,30 +29,42 @@ include = ["/var/log/app/*.log"]
 type = "remap"
 inputs = ["app_logs"]
 drop_on_abort = true
+drop_on_error = true
 source = '''
-  . = parse_json!(string!(.message))
-  if .message != "ab.exposure.v1" { abort }
-  . = object!(.event)
+  line = parse_json(.message) ?? null
+  if !is_object(line) || line.message != "ab.exposure.v1" { abort }
+  row = line.event
+  if !is_object(row) { row = line.context.event }
+  if !is_object(row) { abort }
+  . = row
 '''
 
 [transforms.ab_conversions]
 type = "remap"
 inputs = ["app_logs"]
 drop_on_abort = true
+drop_on_error = true
 source = '''
-  . = parse_json!(string!(.message))
-  if .message != "ab.conversion.v1" { abort }
-  . = object!(.event)
+  line = parse_json(.message) ?? null
+  if !is_object(line) || line.message != "ab.conversion.v1" { abort }
+  row = line.event
+  if !is_object(row) { row = line.context.event }
+  if !is_object(row) { abort }
+  . = row
 '''
 
 [transforms.ab_refunds]
 type = "remap"
 inputs = ["app_logs"]
 drop_on_abort = true
+drop_on_error = true
 source = '''
-  . = parse_json!(string!(.message))
-  if .message != "ab.refund.v1" { abort }
-  . = object!(.event)
+  line = parse_json(.message) ?? null
+  if !is_object(line) || line.message != "ab.refund.v1" { abort }
+  row = line.event
+  if !is_object(row) { row = line.context.event }
+  if !is_object(row) { abort }
+  . = row
 '''
 
 [sinks.clickhouse_exposures]

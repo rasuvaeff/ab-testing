@@ -1,0 +1,129 @@
+name: site
+
+# https://rasuvaeff.github.io/ab-testing/: one site for the whole family. The guide
+# is written by hand in site/; package pages, the contract and the API reference are
+# built from the packages themselves.
+#
+# A release of another package changes the site without a change here, so it is also
+# rebuilt every week and on demand. Pull requests build and never deploy.
+on:
+  pull_request:
+    paths: &paths
+      - 'site/**'
+      - 'docs/contract-v1.md'
+      - 'src/**'
+      - 'llms.txt'
+      - 'README.md'
+      - '.github/workflows/site.yml'
+  push:
+    branches:
+      - master
+    paths: *paths
+  schedule:
+    - cron: '23 5 * * 1' # Mondays, 05:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The other packages of the family, each at its latest release: what is on
+      # the site is what readers install from Packagist. Public repositories.
+      - name: Check out the family at its latest releases
+        run: |
+          mkdir -p site/siblings
+          for name in ab-testing-web ab-testing-outbox ab-testing-clickhouse ab-testing-stats yii3-ab-testing yii3-ab-testing-db yii3-ab-testing-outbox; do
+            git clone --quiet "https://github.com/rasuvaeff/$name" "site/siblings/$name"
+            tag=$(git -C "site/siblings/$name" describe --tags --abbrev=0)
+            git -C "site/siblings/$name" -c advice.detachedHead=false checkout --quiet "$tag"
+            echo "$name: $tag"
+          done
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
+        with:
+          php-version: '8.4'
+          coverage: none
+          extensions: json, mbstring
+          tools: composer:v2
+
+      - name: Cache Composer dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.composer/cache
+          key: composer-site-${{ runner.os }}-${{ hashFiles('**/composer.json') }}
+          restore-keys: composer-site-${{ runner.os }}-
+
+      # Every package needs its own vendor/: reflect-api.php requires each
+      # autoloader for that package's third-party dependencies. Runtime
+      # dependencies are enough to reflect src/; skipping the dev tree cuts
+      # the downloads roughly in half.
+      - name: Install PHP dependencies
+        run: |
+          composer install --no-dev --no-interaction --no-progress --prefer-dist
+          for dir in site/siblings/*/; do
+            composer install --no-dev --no-interaction --no-progress --prefer-dist --working-dir="$dir"
+          done
+
+      - name: Reflect the API of the packages
+        run: php site/scripts/reflect-api.php > site/scripts/api-snapshot.json
+
+      - name: Setup Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - name: Install docs dependencies
+        working-directory: site
+        run: npm ci
+
+      - name: Build docs (aggregate + API pages + integrity check + VitePress build + anchor check)
+        working-directory: site
+        run: npm run docs:build
+
+      # Skipped on pull requests: `deploy` is skipped there too, and both steps
+      # call the Pages API, which does not exist until Pages is switched on.
+      - name: Setup Pages
+        if: github.event_name != 'pull_request'
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      - name: Upload artifact
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site/.vitepress/dist
+
+  deploy:
+    name: Deploy
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+
+    permissions:
+      pages: write # publish the built site to GitHub Pages
+      id-token: write # required by actions/deploy-pages for OIDC Pages deployment
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

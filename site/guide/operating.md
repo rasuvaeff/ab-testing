@@ -88,6 +88,8 @@ the old report: give it another name or another salt.
 
 `./yii ab-testing:cleanup 30` by a schedule deletes the kept variants of tests stopped 30 or
 more days ago and leaves the tests.
+Do not enable such a test again: those who kept a variant through a change of the weights
+would be drawn anew inside the same allocation. Start a new one.
 
 ## A row that cannot be read
 

@@ -18,6 +18,7 @@ use Rasuvaeff\AbTesting\Event\ExposureEvent;
 use Rasuvaeff\AbTesting\Experiment;
 use Rasuvaeff\AbTesting\Internal\CanonicalJson;
 use Rasuvaeff\AbTesting\Targeting\RuleParser;
+use Rasuvaeff\AbTesting\Targeting\ShareRule;
 use Rasuvaeff\AbTesting\Tests\Support\Events;
 use Testo\Assert;
 use Testo\Codecov\Covers;
@@ -31,6 +32,7 @@ use Testo\Test;
  * fix the code, do not regenerate the file.
  */
 #[Test]
+#[Covers(ShareRule::class)]
 #[Covers(Experiment::class)]
 #[Covers(CanonicalJson::class)]
 #[Covers(EventSerializer::class)]
@@ -109,9 +111,46 @@ final class ContractTest
 
     public static function allocationProvider(): iterable
     {
-        foreach (self::fixture()['allocations'] as $index => $case) {
+        foreach ([...self::fixture()['allocations'], ...self::fixture()['shareAllocations']] as $index => $case) {
             yield sprintf('#%d %s', $index, $case['canonical'])
                 => [$case['salt'], $case['variants'], $case['targeting'], $case['id']];
+        }
+    }
+
+    #[DataProvider('slotProvider')]
+    public function givesTheReferenceSlot(string $salt, string $subject, int $slot): void
+    {
+        Assert::same($this->slot($salt, $subject), $slot);
+        Assert::true((new ShareRule($salt, $slot, $slot + 1))->matches(new AssignmentContext(), $subject));
+    }
+
+    public static function slotProvider(): iterable
+    {
+        foreach (self::fixture()['slots'] as $case) {
+            yield $case['salt'] . ' / ' . $case['subject'] => [$case['salt'], $case['subject'], $case['slot']];
+        }
+    }
+
+    #[DataProvider('slotSequenceProvider')]
+    public function givesTheReferenceSlotsOfManySubjects(string $salt, int $count, int $below, string $hash): void
+    {
+        $half = new ShareRule($salt, 0, 5000);
+        $slots = [];
+        $inside = 0;
+
+        for ($number = 0; $number < $count; ++$number) {
+            $slots[] = $this->slot($salt, 'user-' . $number);
+            $inside += (int) $half->matches(new AssignmentContext(), 'user-' . $number);
+        }
+
+        Assert::same(hash('sha256', implode(',', $slots)), $hash);
+        Assert::same($inside, $below);
+    }
+
+    public static function slotSequenceProvider(): iterable
+    {
+        foreach (self::fixture()['slotSequences'] as $case) {
+            yield $case['salt'] => [$case['salt'], $case['count'], $case['below5000'], $case['sha256']];
         }
     }
 
@@ -216,6 +255,22 @@ final class ContractTest
             fallbackVariant: (string) array_key_first($variants),
             salt: $salt,
         );
+    }
+
+    /**
+     * The rule only tells whether a slot is inside, so the slot is found by halves.
+     */
+    private function slot(string $salt, string $subject): int
+    {
+        $from = 0;
+        $to = ShareRule::SLOTS;
+
+        while ($to - $from > 1) {
+            $middle = intdiv($from + $to, 2);
+            (new ShareRule($salt, $from, $middle))->matches(new AssignmentContext(), $subject) ? $to = $middle : $from = $middle;
+        }
+
+        return $from;
     }
 
     private function abTesting(): AbTesting

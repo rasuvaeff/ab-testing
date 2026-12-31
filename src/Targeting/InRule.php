@@ -36,7 +36,7 @@ final readonly class InRule implements TargetingRule
     }
 
     #[\Override]
-    public function matches(AssignmentContext $context): bool
+    public function matches(AssignmentContext $context, ?string $subjectId): bool
     {
         return \in_array($context->getAttribute($this->attribute), $this->values, strict: true);
     }

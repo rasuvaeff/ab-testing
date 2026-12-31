@@ -19,7 +19,7 @@ final readonly class AttributeRule implements TargetingRule
     ) {}
 
     #[\Override]
-    public function matches(AssignmentContext $context): bool
+    public function matches(AssignmentContext $context, ?string $subjectId): bool
     {
         return $context->getAttribute($this->attribute) === $this->value;
     }

@@ -155,6 +155,7 @@ $assignment = $abTesting->assign('checkout', $userId, new AssignmentContext(
 | `['type' => 'not', 'rule' => […]]` | вложенное правило не подошло, в том числе когда атрибут неизвестен |
 | `['type' => 'and', 'rules' => […]]`, `['type' => 'or', 'rules' => […]]` | подошли все вложенные / хотя бы одно |
 | `['type' => 'environment', 'values' => ['production']]` | окружение — одно из этих |
+| `['type' => 'share', 'salt' => 'checkout', 'from' => 0, 'to' => 1000]` | слот субъекта для этой соли, один из 10 000, попал в диапазон; `to` не входит |
 
 Всё, кроме планшета и телевизора, в корзине, на проде либо для сотрудников:
 
@@ -168,6 +169,28 @@ $assignment = $abTesting->assign('checkout', $userId, new AssignmentContext(
     ]],
 ]],
 ```
+
+#### Часть трафика и взаимоисключающие тесты
+
+`share` пускает часть субъектов: 1000 слотов из 10 000 — это 10 %. Правила с одной солью и
+непересекающимися диапазонами никогда не пропустят одного и того же субъекта, поэтому два
+теста на одной странице можно развести:
+
+```php
+'price' => [/* … */ 'targeting' => ['type' => 'share', 'salt' => 'checkout-page', 'from' => 0, 'to' => 5000]],
+'button' => [/* … */ 'targeting' => ['type' => 'share', 'salt' => 'checkout-page', 'from' => 5000, 'to' => 10000]],
+```
+
+- Разводите только то, что мешает друг другу. Соли у экспериментов разные, и людей они и
+  так делят независимо, а два теста на половине трафика идут примерно вдвое дольше.
+- Слот принадлежит id субъекта, а не человеку. У гостя после входа другой id и другой слот:
+  он может выйти из одного теста и попасть в другой, и сохранённый вариант этого не меняет.
+  Варианты остаются сравнимыми, часть участников теряется. Проводите такие тесты среди
+  вошедших либо по браузеру и до, и после входа.
+- Диапазон — часть таргетинга, поэтому 10 %, превращённые в 50 %, — новое распределение:
+  отчёт начинается заново, а уже участвующие сохраняют свои варианты.
+- Случайное пересечение здесь не ошибка: ядро видит один эксперимент за раз.
+- Без id субъекта правило не подходит.
 
 Для своего правила реализуйте `TargetingRule` и `RuleDecoder` и передайте
 декодер в `new RuleParser($decoder)`.
@@ -278,12 +301,12 @@ $abTesting = $shared->scoped($storeOfThisRequest); // или scoped(), чтоб�
 | Класс | Описание |
 |---|---|
 | `AbTesting` | Точка входа |
-| `Experiment`, `ExperimentProvider`, `ConfigExperimentProvider`, `ExperimentRegistry` | Определения и откуда они берутся |
+| `Experiment`, `ExperimentProvider`, `LazyExperimentProvider`, `ConfigExperimentProvider`, `ExperimentRegistry` | Определения и откуда они берутся |
 | `Assignment`, `DecisionReason`, `AssignmentSource` | Вариант и почему он такой |
 | `AssignmentResolver`, `AssignmentStore`, `TransferableAssignmentStore`, `StoredAssignment`, `InMemoryAssignmentStore` | Решение и то, что его хранит |
 | `AssignmentContext`, `DimensionAllowList` | Что видит таргетинг и что можно хранить в аналитике |
 | `Targeting\TargetingRule`, `Targeting\RuleParser`, `Targeting\RuleDecoder` | Правила и их запись |
-| `Targeting\AttributeRule`, `Targeting\InRule`, `Targeting\NotRule`, `Targeting\AndRule`, `Targeting\OrRule`, `Targeting\EnvironmentRule` | Встроенные правила |
+| `Targeting\AttributeRule`, `Targeting\InRule`, `Targeting\NotRule`, `Targeting\AndRule`, `Targeting\OrRule`, `Targeting\EnvironmentRule`, `Targeting\ShareRule` | Встроенные правила |
 | `Event\ExposureEvent`, `Event\ConversionEvent`, `Event\RefundEvent`, `Event\ConversionValue`, `Event\AssignmentReceipt` | События |
 | `Event\EventType`, `Event\EventSerializer`, `Event\EventIdGenerator`, `Event\Uuid7EventIdGenerator` | Типы сообщений, строки и идентификаторы |
 | `Tracking\EventTracker` и трекеры выше | Доставка |

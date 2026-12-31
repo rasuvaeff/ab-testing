@@ -19,9 +19,9 @@ final readonly class NotRule implements TargetingRule
     ) {}
 
     #[\Override]
-    public function matches(AssignmentContext $context): bool
+    public function matches(AssignmentContext $context, ?string $subjectId): bool
     {
-        return !$this->rule->matches($context);
+        return !$this->rule->matches($context, $subjectId);
     }
 
     #[\Override]

@@ -16,10 +16,10 @@ final readonly class PrefixRule implements TargetingRule
     ) {}
 
     #[\Override]
-    public function matches(AssignmentContext $context): bool
+    public function matches(AssignmentContext $context, ?string $subjectId): bool
     {
         return str_starts_with((string) $context->getAttribute($this->attribute), $this->prefix)
-            && $this->unless?->matches($context) !== true;
+            && $this->unless?->matches($context, $subjectId) !== true;
     }
 
     #[\Override]

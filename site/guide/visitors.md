@@ -54,6 +54,26 @@ the first sign-in; it needs a store that all requests share, a cookie cannot do 
 What a sign-in keeps in each setup is described in
 [the package](/packages/web#a-signed-in-user).
 
+## One variant on every device
+
+Before the sign-in nobody knows that a phone and a laptop belong to one person, so the
+question is what happens until then.
+
+| Setup | Before the sign-in | At the sign-in | After it | Good for |
+|---|---|---|---|---|
+| Only signed-in users take part: `UserIdProvider`, and an attribute of your `ContextProvider` such as `signed_in` in the targeting | the ordinary page | changes once, from the ordinary page to the variant | one variant everywhere | an account, an app, [tests that exclude each other](/guide/targeting#two-tests-that-must-not-meet) |
+| `UserIdProvider`, `transferOnSignIn` and a shared store | a variant per browser | stays at the first sign-in, may change on the second device | one variant everywhere | a shop where the way starts as a guest |
+| `UserIdProvider` alone | a variant per browser | may change | one variant everywhere while the weights stay | the least to set up |
+| No `UserIdProvider` | a variant per browser | stays | a variant per browser | tests of pages for guests |
+
+The first row also gives the cleanest report: one person is one participant.
+
+```php
+'targeting' => ['type' => 'attribute', 'attribute' => 'signed_in', 'value' => true],
+```
+
+`UserIdProvider` is one setting for the whole site, not for one test.
+
 ## HTTP caches
 
 A page that asked about an experiment is different for different people. Keep it out of

@@ -34,10 +34,10 @@ final readonly class OrRule implements TargetingRule
     }
 
     #[\Override]
-    public function matches(AssignmentContext $context): bool
+    public function matches(AssignmentContext $context, ?string $subjectId): bool
     {
         foreach ($this->rules as $rule) {
-            if ($rule->matches($context)) {
+            if ($rule->matches($context, $subjectId)) {
                 return true;
             }
         }

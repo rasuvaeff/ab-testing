@@ -4,6 +4,7 @@
 |---|---|---|
 | `basic.php` | Choice, exposure, conversion from a receipt, a repeated webhook, refund | No |
 | `targeting.php` | Who takes part: country, device, page | No |
+| `exclusive.php` | Two tests that never share a visitor, and a test for a part of the traffic | No |
 | `sticky.php` | A change of weights with a store and without one | No |
 | `log-shipping.php` | Events as JSON lines for a log collector | No |
 | `vector.toml` | [Vector](https://vector.dev) configuration that loads those lines into the ClickHouse tables of `ab-testing-clickhouse` | Vector, ClickHouse |
@@ -29,6 +30,7 @@ Run with Docker:
 ```bash
 docker run --rm -v "$PWD":/app -w /app composer:2 php examples/basic.php
 docker run --rm -v "$PWD":/app -w /app composer:2 php examples/targeting.php
+docker run --rm -v "$PWD":/app -w /app composer:2 php examples/exclusive.php
 docker run --rm -v "$PWD":/app -w /app composer:2 php examples/sticky.php
 docker run --rm -v "$PWD":/app -w /app composer:2 php examples/log-shipping.php
 ```

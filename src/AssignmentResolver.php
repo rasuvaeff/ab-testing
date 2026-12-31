@@ -62,7 +62,7 @@ final readonly class AssignmentResolver
             return $this->build($definition, $forcedVariant, $subjectId, DecisionReason::Forced, $context);
         }
 
-        if ($definition->targeting?->matches($context ?? new AssignmentContext()) === false) {
+        if ($definition->targeting?->matches($context ?? new AssignmentContext(), $subjectId) === false) {
             return $this->build($definition, $definition->fallbackVariant, $subjectId, DecisionReason::FallbackTargetingMismatch, $context);
         }
 

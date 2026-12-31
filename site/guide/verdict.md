@@ -27,6 +27,25 @@ $plan->plannedParticipants; // 203 766 for the whole test
 Store the plan with the test. Changing it after a look at the results voids the error
 level.
 
+## When lower is better
+
+Errors, unsubscribes, returns: name the metric in `lowerIsBetter` and give the change to
+find a minus.
+
+```php
+$plan = TestPlan::forConversion(
+    control: 'control',
+    weights: ['control' => 1, 'green' => 1],
+    decidingMetrics: ['checkout_error'],
+    baselineRate: 0.03,
+    minimalLift: -0.10, // 3.0% -> 2.7%
+    lowerIsBetter: ['checkout_error'],
+);
+```
+
+Then fewer errors is `BetterThanControl`. The difference stays the variant minus the
+control, so it is negative for the better variant.
+
 ## Look
 
 ```php
@@ -40,8 +59,8 @@ $green->difference?->lower;
 
 | Outcome | Meaning |
 |---|---|
-| `BetterThanControl` | the whole interval of the difference is above zero |
-| `WorseThanControl` | it is below zero |
+| `BetterThanControl` | the whole interval of the difference is above zero, or below it when lower is better |
+| `WorseThanControl` | it is on the other side |
 | `NoDecisionYet` | too few data, the interval covers zero, or the amounts cannot be trusted |
 | `SampleRatioMismatch` | people are not split as the weights say |
 

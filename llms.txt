@@ -92,17 +92,24 @@ Targeting records, the same in a PHP config and in JSON:
 ['type' => 'and', 'rules' => [$rule, $other]]
 ['type' => 'or', 'rules' => [$rule, $other]]
 ['type' => 'environment', 'values' => ['production']]
+['type' => 'share', 'salt' => 'checkout-page', 'from' => 0, 'to' => 5000] // slots of 10 000, `to` excluded
 ```
 
 Rule classes (`Targeting\`): `AttributeRule`, `InRule`, `NotRule`, `AndRule`,
-`OrRule`, `EnvironmentRule`. Own rule: implement `TargetingRule`
-(`matches()`, `toArray()`) and `RuleDecoder` (`type()`, `decode()`), then
+`OrRule`, `EnvironmentRule`, `ShareRule`. Own rule: implement `TargetingRule`
+(`matches(AssignmentContext $context, ?string $subjectId)`, `toArray()`) and `RuleDecoder` (`type()`, `decode()`), then
 `new ConfigExperimentProvider($config, new RuleParser($decoder))`.
+
+`share`: rules with one salt and ranges that do not overlap never let the same subject
+id in (tests that exclude each other); a single one is a part of the traffic. The slot is
+of the id, so a guest who signs in may change tests, stored variant or not. Changing the
+range is a new allocation.
 
 Extension points:
 
 ```php
 interface ExperimentProvider { public function getExperiments(): array; } // Experiment[]
+interface LazyExperimentProvider extends ExperimentProvider { public function getDefinitions(): array; } // name => Closure(): ?Experiment, only the asked ones are built
 interface AssignmentStore {
     public function get(string $experiment, string $subjectId): ?StoredAssignment;
     public function put(string $experiment, string $subjectId, StoredAssignment $assignment): void;

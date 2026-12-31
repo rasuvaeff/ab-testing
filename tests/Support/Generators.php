@@ -11,6 +11,7 @@ use Rasuvaeff\AbTesting\Targeting\EnvironmentRule;
 use Rasuvaeff\AbTesting\Targeting\InRule;
 use Rasuvaeff\AbTesting\Targeting\NotRule;
 use Rasuvaeff\AbTesting\Targeting\OrRule;
+use Rasuvaeff\AbTesting\Targeting\ShareRule;
 use Rasuvaeff\AbTesting\Targeting\TargetingRule;
 use Rasuvaeff\PropertyTesting\ArbitraryInterface;
 use Rasuvaeff\PropertyTesting\Gen;
@@ -57,6 +58,10 @@ final class Generators
                 Gen::map(
                     Gen::nonEmptyArrayOf(Gen::elements(['production', 'staging', 'dev']), maxSize: 3),
                     static fn(array $drawn): TargetingRule => new EnvironmentRule($drawn),
+                ),
+                Gen::map(
+                    Gen::tuple(Gen::elements(['checkout', 'pricing']), Gen::intBetween(0, 9_999), Gen::intBetween(1, 10_000)),
+                    static fn(array $drawn): TargetingRule => new ShareRule($drawn[0], $drawn[1], min(10_000, $drawn[1] + $drawn[2])),
                 ),
             ),
             wrap: static fn(ArbitraryInterface $inner): ArbitraryInterface => Gen::anyOf(

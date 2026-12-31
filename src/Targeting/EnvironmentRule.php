@@ -34,7 +34,7 @@ final readonly class EnvironmentRule implements TargetingRule
     }
 
     #[\Override]
-    public function matches(AssignmentContext $context): bool
+    public function matches(AssignmentContext $context, ?string $subjectId): bool
     {
         return \in_array($context->getEnvironment(), $this->environments, strict: true);
     }

@@ -13,7 +13,11 @@ use Rasuvaeff\AbTesting\AssignmentContext;
  */
 interface TargetingRule
 {
-    public function matches(AssignmentContext $context): bool;
+    /**
+     * @param ?string $subjectId null when there is nobody to remember; whatever the rule
+     *     answers then, no such visitor takes part
+     */
+    public function matches(AssignmentContext $context, ?string $subjectId): bool;
 
     /**
      * The rule as data: arrays, scalars and null, with the rule's `type`.

@@ -35,7 +35,7 @@ final class RuleParserTest
         $read = (new RuleParser())->parse(json_decode($json, associative: true, flags: JSON_THROW_ON_ERROR));
 
         Assert::same($read->toArray(), $rule->toArray());
-        Assert::same($read->matches($context), $rule->matches($context));
+        Assert::same($read->matches($context, 'user-1'), $rule->matches($context, 'user-1'));
     }
 
     /** @return array<string, ArbitraryInterface> */
@@ -100,6 +100,22 @@ final class RuleParserTest
         yield 'not without a rule' => [['type' => 'not'], 'A targeting rule must be an array with a "type", got null'];
         yield 'and without rules' => [['type' => 'and'], '"rules" of the "and" targeting rule must be a non-empty list'];
         yield 'or without rules' => [['type' => 'or', 'rules' => []], '"rules" of the "or" targeting rule must be a non-empty list'];
+        yield 'share without a salt' => [
+            ['type' => 'share', 'from' => 0, 'to' => 5000],
+            '"salt" of the "share" targeting rule must be a non-empty string',
+        ];
+        yield 'share without a start' => [
+            ['type' => 'share', 'salt' => 'checkout', 'to' => 5000],
+            '"from" of the "share" targeting rule must be an integer, got null',
+        ];
+        yield 'share with a float' => [
+            ['type' => 'share', 'salt' => 'checkout', 'from' => 0, 'to' => 0.5],
+            '"to" of the "share" targeting rule must be an integer, got float',
+        ];
+        yield 'share with a text' => [
+            ['type' => 'share', 'salt' => 'checkout', 'from' => '0', 'to' => 5000],
+            '"from" of the "share" targeting rule must be an integer, got string',
+        ];
         yield 'mistake inside' => [
             ['type' => 'or', 'rules' => [self::COUNTRY, ['type' => 'nope']]],
             'Unknown targeting rule type "nope"',
@@ -152,6 +168,7 @@ final class RuleParserTest
         yield 'and' => [['type' => 'and', 'rules' => [self::COUNTRY]]];
         yield 'or' => [['type' => 'or', 'rules' => [self::COUNTRY]]];
         yield 'environment' => [['type' => 'environment', 'values' => ['production']]];
+        yield 'share' => [['type' => 'share', 'salt' => 'checkout', 'from' => 0, 'to' => 5000]];
     }
 
     public static function foreignKeyProvider(): iterable
@@ -171,7 +188,7 @@ final class RuleParserTest
             ['type' => 'prefix', 'attribute' => 'page', 'prefix' => '/shop', 'values' => ['unread'], 'anything' => true],
         );
 
-        Assert::true($rule->matches(new AssignmentContext(attributes: ['page' => '/shop/7'])));
+        Assert::true($rule->matches(new AssignmentContext(attributes: ['page' => '/shop/7']), 'user-1'));
     }
 
     public function usesDecodersForOtherTypes(): void
@@ -181,9 +198,9 @@ final class RuleParserTest
             'rules' => [['type' => 'prefix', 'attribute' => 'page', 'prefix' => '/shop', 'unless' => self::COUNTRY]],
         ]);
 
-        Assert::true($rule->matches(new AssignmentContext(attributes: ['page' => '/shop/7', 'country' => 'AT'])));
-        Assert::false($rule->matches(new AssignmentContext(attributes: ['page' => '/shop/7', 'country' => 'DE'])));
-        Assert::false($rule->matches(new AssignmentContext(attributes: ['page' => '/blog'])));
+        Assert::true($rule->matches(new AssignmentContext(attributes: ['page' => '/shop/7', 'country' => 'AT']), 'user-1'));
+        Assert::false($rule->matches(new AssignmentContext(attributes: ['page' => '/shop/7', 'country' => 'DE']), 'user-1'));
+        Assert::false($rule->matches(new AssignmentContext(attributes: ['page' => '/blog']), 'user-1'));
     }
 
     #[DataProvider('takenTypeProvider')]

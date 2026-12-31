@@ -51,6 +51,10 @@ def variant_of(salt: str, subject: str, variants: dict) -> tuple:
     raise AssertionError("unreachable")
 
 
+def slot_of(salt: str, subject: str) -> int:
+    return int(sha("share/" + salt + ":" + subject)[:15], 16) % 10_000
+
+
 def normalised(rule):
     """Members of `values` and `rules` in the byte order of their canonical JSON, no duplicates."""
 
@@ -140,6 +144,19 @@ TARGETINGS = [
     },
 ]
 
+SHARE = {"type": "share", "salt": "checkout", "from": 0, "to": 5000}
+
+SHARE_TARGETINGS = [
+    SHARE,
+    {"type": "share", "salt": "checkout", "from": 5000, "to": 10_000},
+    {"type": "and", "rules": [{"type": "attribute", "attribute": "device", "value": "phone"}, SHARE]},
+]
+
+SLOTS = [
+    ("checkout", "user-1"), ("checkout", "user-2"), ("checkout", "user-3"), ("checkout.v2", "user-1"),
+    ("checkout", "a:b:c"), ("checkout", "Пётр 🙂"), ("checkout", " "), ("A-1_z.9", "user-7"),
+]
+
 AT = 1767225599_999  # 2025-12-31 23:59:59.999 UTC
 
 EXPOSURE = {
@@ -224,6 +241,14 @@ def sequence(salt: str, variants: dict) -> dict:
     }
 
 
+def slots(salt: str) -> dict:
+    drawn = [slot_of(salt, "user-%d" % n) for n in range(5000)]
+    return {
+        "salt": salt, "subjects": "user-0 … user-4999", "count": 5000,
+        "below5000": sum(slot < 5000 for slot in drawn), "sha256": sha(",".join(map(str, drawn))),
+    }
+
+
 print(json.dumps({
     "contract": 1,
     "assignments": [
@@ -239,6 +264,12 @@ print(json.dumps({
     ] + [
         {"salt": s, "variants": w, "targeting": None, **allocation(s, w, None)}
         for s, w in (("checkout.v2", HALVES), ("checkout", {"b": 10, "a": 90}), ("checkout", {"b": 50, "a": 50, "c": 0}))
+    ],
+    "slots": [{"salt": s, "subject": u, "slot": slot_of(s, u)} for s, u in SLOTS],
+    "slotSequences": [slots(s) for s in ("checkout", "pricing-2026")],
+    "shareAllocations": [
+        {"salt": "checkout", "variants": HALVES, "targeting": t, **allocation("checkout", HALVES, t)}
+        for t in SHARE_TARGETINGS
     ],
     "eventIds": {
         "conversion": [

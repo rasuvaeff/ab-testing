@@ -71,7 +71,7 @@ final class ConfigExperimentProviderTest
             rules: new RuleParser(new PrefixRuleDecoder()),
         ))->getExperiments()[0];
 
-        Assert::same($experiment->targeting?->matches(new AssignmentContext(attributes: ['page' => '/shop/7'])), expected: true);
+        Assert::same($experiment->targeting?->matches(new AssignmentContext(attributes: ['page' => '/shop/7']), 'user-1'), expected: true);
     }
 
     #[DataProvider('invalidDefinitionProvider')]

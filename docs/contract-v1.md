@@ -61,6 +61,7 @@ A **fingerprint** of a string is the first 16 hex digits of its SHA-256.
 | Not | `{"type":"not","rule":{…}}` |
 | All / any | `{"type":"and","rules":[…]}`, `{"type":"or","rules":[…]}` |
 | Environment | `{"type":"environment","values":["production"]}` |
+| Share, since 0.2 | `{"type":"share","salt":"checkout","from":0,"to":5000}` |
 
 Values are compared strictly: type and value. The order inside `values` and
 `rules` has no meaning, so a built-in rule writes them in the byte order of
@@ -71,6 +72,12 @@ A record of these rules has exactly the keys shown. Any other key is an error,
 as an unknown key of an experiment is: a condition under a key the rule does not
 read would be dropped without a word. A rule type of the application decides
 about its own keys.
+
+**Share.** `salt` follows section 1; `from` and `to` are integers,
+0 ≤ `from` < `to` ≤ 10 000. The slot of a subject is the first 15 hex digits of the
+SHA-256 of `"share/" + salt + ":" + subject id` as an integer, modulo 10 000. The rule
+matches when `from` ≤ slot < `to`, and never without a subject id. A salt has no `/`, so
+the hashed text is never one of section 2: the slot and the variant are independent.
 
 ## 5. Allocation id
 

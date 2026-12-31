@@ -42,6 +42,8 @@ examples is in `vendor/rasuvaeff/ab-testing/llms.txt`; read it before writing co
 | Restart from zero | A new `salt`: every subject is drawn again. Changing the weights and back is no restart: the old comparison goes on |
 | Record events through the log | The channel must let the level of `LoggerTracker` through (`info` by default) |
 | Add or narrow targeting | The comparison starts anew as well |
+| Let 50% in instead of 10% (`share`) | Targeting too: a new comparison, the variants of those already in stay. Ramp up first, then run the test at one share |
+| Keep two tests on one page apart | `share` rules with one salt and ranges that do not overlap, before both start |
 
 Do not reuse the name of a finished experiment for another idea without a new salt:
 the same people would land in the same groups.
@@ -62,6 +64,11 @@ Look at `Assignment::$reason` and `$source`:
 
 ## Common mistakes
 
+- `share` rules with different salts, meant to exclude each other: only one salt does.
+  Overlapping ranges are not reported by the core; `ab-testing:list` of
+  `yii3-ab-testing-db` warns about them.
+- Tests that exclude each other on a site where guests sign in: the slot is of the id, so
+  a sign-in may move a person from one test to the other. Run them among signed-in users.
 - A second condition written as an extra key of a rule, such as `environment`
   inside an `attribute` rule: a built-in rule takes exactly its own keys, so
   this is an error. Wrap the two rules in `and`.

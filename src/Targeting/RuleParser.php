@@ -27,6 +27,7 @@ final readonly class RuleParser
         'and' => ['type', 'rules'],
         'or' => ['type', 'rules'],
         'environment' => ['type', 'values'],
+        'share' => ['type', 'salt', 'from', 'to'],
     ];
 
     private const int MAX_DEPTH = 32;
@@ -105,6 +106,11 @@ final readonly class RuleParser
                     $this->members($record, 'values', $type),
                 ),
             ),
+            'share' => new ShareRule(
+                salt: $this->text($record, 'salt', $type),
+                from: $this->slot($record['from'] ?? null, 'from'),
+                to: $this->slot($record['to'] ?? null, 'to'),
+            ),
             'not' => new NotRule(rule: $parse($record['rule'] ?? null)),
             'and' => new AndRule(rules: array_map($parse, $this->members($record, 'rules', $type))),
             'or' => new OrRule(rules: array_map($parse, $this->members($record, 'rules', $type))),
@@ -130,6 +136,13 @@ final readonly class RuleParser
         }
 
         return $value;
+    }
+
+    private function slot(mixed $value, string $field): int
+    {
+        return \is_int($value) ? $value : throw new InvalidArgumentException(
+            sprintf('"%s" of the "share" targeting rule must be an integer, got %s', $field, get_debug_type($value)),
+        );
     }
 
     private function scalar(mixed $value, string $type): string|int|float|bool

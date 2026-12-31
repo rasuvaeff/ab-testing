@@ -12,6 +12,7 @@ use Rasuvaeff\AbTesting\Targeting\EnvironmentRule;
 use Rasuvaeff\AbTesting\Targeting\InRule;
 use Rasuvaeff\AbTesting\Targeting\NotRule;
 use Rasuvaeff\AbTesting\Targeting\OrRule;
+use Rasuvaeff\AbTesting\Targeting\ShareRule;
 use Rasuvaeff\AbTesting\Targeting\TargetingRule;
 use Rasuvaeff\AbTesting\Tests\Support\Generators;
 use Rasuvaeff\PropertyTesting\ArbitraryInterface;
@@ -41,7 +42,7 @@ final class TargetingRulesTest
             attributes: ['country' => 'DE', 'age' => 1, 'returning' => false],
         );
 
-        Assert::same($rule->matches($context), $expected);
+        Assert::same($rule->matches($context, 'user-1'), $expected);
     }
 
     public static function decisionProvider(): iterable
@@ -67,13 +68,16 @@ final class TargetingRulesTest
         yield 'all' => [new AndRule([$yes, new AttributeRule('age', 1)]), true];
         yield 'all but the last' => [new AndRule([$yes, new AttributeRule('age', 2)]), false];
         yield 'all but the first' => [new AndRule([$no, new AttributeRule('age', 1)]), false];
+        yield 'share, passed on by and' => [new AndRule([$yes, new ShareRule('checkout', 0, 10_000)]), true];
+        yield 'share, passed on by or' => [new OrRule([$no, new ShareRule('checkout', 0, 10_000)]), true];
+        yield 'share, passed on by not' => [new NotRule(new ShareRule('checkout', 0, 10_000)), false];
         yield 'any' => [new OrRule([$no, $yes]), true];
         yield 'none' => [new OrRule([$no, new AttributeRule('age', 2)]), false];
     }
 
     public function noEnvironmentIsInNoList(): void
     {
-        Assert::false((new EnvironmentRule(['', 'production']))->matches(new AssignmentContext()));
+        Assert::false((new EnvironmentRule(['', 'production']))->matches(new AssignmentContext(), 'user-1'));
     }
 
     #[DataProvider('recordProvider')]
@@ -131,56 +135,56 @@ final class TargetingRulesTest
     }
 
     #[Property(runs: 200)]
-    public function doubleNegationChangesNothing(TargetingRule $rule, AssignmentContext $context): void
+    public function doubleNegationChangesNothing(TargetingRule $rule, AssignmentContext $context, ?string $subjectId): void
     {
-        Classify::cover($rule->matches($context), 'matches', 10.0);
-        Assert::same((new NotRule(new NotRule($rule)))->matches($context), $rule->matches($context));
+        Classify::cover($rule->matches($context, $subjectId), 'matches', 10.0);
+        Assert::same((new NotRule(new NotRule($rule)))->matches($context, $subjectId), $rule->matches($context, $subjectId));
     }
 
     /** @return array<string, ArbitraryInterface> */
     public static function doubleNegationChangesNothingGenerators(): array
     {
-        return ['rule' => Generators::rule(), 'context' => Generators::context()];
+        return ['rule' => Generators::rule(), 'context' => Generators::context(), 'subjectId' => Gen::nullable(Generators::subject())];
     }
 
     /**
      * @param non-empty-list<TargetingRule> $rules
      */
     #[Property(runs: 300)]
-    public function deMorganHolds(array $rules, AssignmentContext $context): void
+    public function deMorganHolds(array $rules, AssignmentContext $context, ?string $subjectId): void
     {
         $negated = array_map(static fn(TargetingRule $rule): TargetingRule => new NotRule($rule), $rules);
 
-        Classify::cover((new AndRule($rules))->matches($context), 'all match', 5.0);
-        Classify::cover(!(new OrRule($rules))->matches($context), 'none matches', 5.0);
+        Classify::cover((new AndRule($rules))->matches($context, $subjectId), 'all match', 5.0);
+        Classify::cover(!(new OrRule($rules))->matches($context, $subjectId), 'none matches', 5.0);
 
-        Assert::same((new NotRule(new AndRule($rules)))->matches($context), (new OrRule($negated))->matches($context));
-        Assert::same((new NotRule(new OrRule($rules)))->matches($context), (new AndRule($negated))->matches($context));
+        Assert::same((new NotRule(new AndRule($rules)))->matches($context, $subjectId), (new OrRule($negated))->matches($context, $subjectId));
+        Assert::same((new NotRule(new OrRule($rules)))->matches($context, $subjectId), (new AndRule($negated))->matches($context, $subjectId));
     }
 
     /** @return array<string, ArbitraryInterface> */
     public static function deMorganHoldsGenerators(): array
     {
-        return ['rules' => Gen::nonEmptyArrayOf(Generators::rule(), maxSize: 3), 'context' => Generators::context()];
+        return ['rules' => Gen::nonEmptyArrayOf(Generators::rule(), maxSize: 3), 'context' => Generators::context(), 'subjectId' => Gen::nullable(Generators::subject())];
     }
 
     /**
      * @param non-empty-list<scalar> $values
      */
     #[Property(runs: 300)]
-    public function inIsAnyOfTheEqualities(string $attribute, array $values, AssignmentContext $context): void
+    public function inIsAnyOfTheEqualities(string $attribute, array $values, AssignmentContext $context, ?string $subjectId): void
     {
         $equalities = array_map(
             static fn(string|int|float|bool $value): TargetingRule => new AttributeRule($attribute, $value),
             $values,
         );
-        $expected = (new OrRule($equalities))->matches($context);
+        $expected = (new OrRule($equalities))->matches($context, $subjectId);
 
         Classify::cover($expected, 'in the list', 5.0);
-        Assert::same((new InRule($attribute, $values))->matches($context), $expected);
+        Assert::same((new InRule($attribute, $values))->matches($context, $subjectId), $expected);
         Assert::same(
-            (new InRule($attribute, [$values[0]]))->matches($context),
-            (new AttributeRule($attribute, $values[0]))->matches($context),
+            (new InRule($attribute, [$values[0]]))->matches($context, $subjectId),
+            (new AttributeRule($attribute, $values[0]))->matches($context, $subjectId),
         );
     }
 
@@ -191,6 +195,7 @@ final class TargetingRulesTest
             'attribute' => Generators::attribute(),
             'values' => Gen::nonEmptyArrayOf(Generators::value(), maxSize: 6),
             'context' => Generators::context(),
+            'subjectId' => Gen::nullable(Generators::subject()),
         ];
     }
 }

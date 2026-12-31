@@ -127,7 +127,9 @@ part of it as well. Adding `'qa' => 0` moves nobody, yet the report of the new
 allocation starts empty, and with a store those already in are `carried_over`
 and stay out of it. Add such a variant before the test starts.
 
-Definitions may come from anywhere: implement `ExperimentProvider`.
+Definitions may come from anywhere: implement `ExperimentProvider`, or
+`LazyExperimentProvider` when there are hundreds of them and building each one costs:
+then only the experiments a request asks for are built.
 `ExperimentRegistry` reads it once; a long-running worker calls
 `$abTesting->experiments()->reset()` between requests, or an experiment switched
 off in the source stays on until the worker restarts.
@@ -154,6 +156,7 @@ $assignment = $abTesting->assign('checkout', $userId, new AssignmentContext(
 | `['type' => 'not', 'rule' => […]]` | the nested rule does not match, an unknown attribute included |
 | `['type' => 'and', 'rules' => […]]`, `['type' => 'or', 'rules' => […]]` | every nested rule matches / at least one does |
 | `['type' => 'environment', 'values' => ['production']]` | the environment is one of these |
+| `['type' => 'share', 'salt' => 'checkout', 'from' => 0, 'to' => 1000]` | the slot of the subject for this salt, one of 10 000, is in the range; `to` is not included |
 
 Anything but a tablet or a TV, in the cart, in production or for the staff:
 
@@ -167,6 +170,29 @@ Anything but a tablet or a TV, in the cart, in production or for the staff:
     ]],
 ]],
 ```
+
+#### A part of the traffic, and tests that exclude each other
+
+`share` lets a part of the subjects in: 1000 slots of 10 000 are 10%. Rules with one
+salt and ranges that do not overlap never let the same subject in, so two tests on
+one page can be kept apart:
+
+```php
+'price' => [/* … */ 'targeting' => ['type' => 'share', 'salt' => 'checkout-page', 'from' => 0, 'to' => 5000]],
+'button' => [/* … */ 'targeting' => ['type' => 'share', 'salt' => 'checkout-page', 'from' => 5000, 'to' => 10000]],
+```
+
+- Keep apart only what gets in each other's way. Experiments have different salts and
+  already divide people independently, and two tests on half of the traffic each take
+  about twice as long.
+- The slot belongs to the subject id, not to the person. A guest who signs in has another
+  id and another slot: they may leave one test and enter the other, and a stored variant
+  does not change that. The variants stay comparable, some participants are lost. Run such
+  tests among signed-in users, or by the browser before and after the sign-in.
+- Ranges are part of the targeting, so 10% turned into 50% is a new allocation: the report
+  starts anew, and those already in keep their variants.
+- An overlap by mistake is not an error here: the core sees one experiment at a time.
+- Without a subject id the rule does not match.
 
 For a rule of your own implement `TargetingRule` and a `RuleDecoder`, and pass
 the decoder to `new RuleParser($decoder)`.
@@ -278,12 +304,12 @@ $abTesting = $shared->scoped($storeOfThisRequest); // or scoped() to keep the sh
 | Class | Description |
 |---|---|
 | `AbTesting` | Entry point |
-| `Experiment`, `ExperimentProvider`, `ConfigExperimentProvider`, `ExperimentRegistry` | Definitions and where they come from |
+| `Experiment`, `ExperimentProvider`, `LazyExperimentProvider`, `ConfigExperimentProvider`, `ExperimentRegistry` | Definitions and where they come from |
 | `Assignment`, `DecisionReason`, `AssignmentSource` | The variant and why |
 | `AssignmentResolver`, `AssignmentStore`, `TransferableAssignmentStore`, `StoredAssignment`, `InMemoryAssignmentStore` | The decision and what keeps it |
 | `AssignmentContext`, `DimensionAllowList` | What targeting sees and what analytics may store |
 | `Targeting\TargetingRule`, `Targeting\RuleParser`, `Targeting\RuleDecoder` | Rules and their records |
-| `Targeting\AttributeRule`, `Targeting\InRule`, `Targeting\NotRule`, `Targeting\AndRule`, `Targeting\OrRule`, `Targeting\EnvironmentRule` | Built-in rules |
+| `Targeting\AttributeRule`, `Targeting\InRule`, `Targeting\NotRule`, `Targeting\AndRule`, `Targeting\OrRule`, `Targeting\EnvironmentRule`, `Targeting\ShareRule` | Built-in rules |
 | `Event\ExposureEvent`, `Event\ConversionEvent`, `Event\RefundEvent`, `Event\ConversionValue`, `Event\AssignmentReceipt` | Events |
 | `Event\EventType`, `Event\EventSerializer`, `Event\EventIdGenerator`, `Event\Uuid7EventIdGenerator` | Message types, rows and ids |
 | `Tracking\EventTracker` and the trackers above | Delivery |

@@ -549,6 +549,121 @@
       "id": "d85bc59ba3c31bb0"
     }
   ],
+  "slots": [
+    {
+      "salt": "checkout",
+      "subject": "user-1",
+      "slot": 7385
+    },
+    {
+      "salt": "checkout",
+      "subject": "user-2",
+      "slot": 6030
+    },
+    {
+      "salt": "checkout",
+      "subject": "user-3",
+      "slot": 8557
+    },
+    {
+      "salt": "checkout.v2",
+      "subject": "user-1",
+      "slot": 6638
+    },
+    {
+      "salt": "checkout",
+      "subject": "a:b:c",
+      "slot": 7284
+    },
+    {
+      "salt": "checkout",
+      "subject": "Пётр 🙂",
+      "slot": 8650
+    },
+    {
+      "salt": "checkout",
+      "subject": " ",
+      "slot": 63
+    },
+    {
+      "salt": "A-1_z.9",
+      "subject": "user-7",
+      "slot": 2923
+    }
+  ],
+  "slotSequences": [
+    {
+      "salt": "checkout",
+      "subjects": "user-0 … user-4999",
+      "count": 5000,
+      "below5000": 2470,
+      "sha256": "a32394f2987edfeca200fa75bca4bc03a81b9c6cb24d16a9ab2c42fea48cf1ca"
+    },
+    {
+      "salt": "pricing-2026",
+      "subjects": "user-0 … user-4999",
+      "count": 5000,
+      "below5000": 2433,
+      "sha256": "81c25d4d4b593b367b09a1d5c9d1bfc833f33921c725ac7fe5498cf2d72fc3ed"
+    }
+  ],
+  "shareAllocations": [
+    {
+      "salt": "checkout",
+      "variants": {
+        "a": 50,
+        "b": 50
+      },
+      "targeting": {
+        "type": "share",
+        "salt": "checkout",
+        "from": 0,
+        "to": 5000
+      },
+      "canonical": "{\"salt\":\"checkout\",\"targeting\":{\"from\":0,\"salt\":\"checkout\",\"to\":5000,\"type\":\"share\"},\"v\":1,\"variants\":{\"a\":50,\"b\":50}}",
+      "id": "0972cc3de35a43df"
+    },
+    {
+      "salt": "checkout",
+      "variants": {
+        "a": 50,
+        "b": 50
+      },
+      "targeting": {
+        "type": "share",
+        "salt": "checkout",
+        "from": 5000,
+        "to": 10000
+      },
+      "canonical": "{\"salt\":\"checkout\",\"targeting\":{\"from\":5000,\"salt\":\"checkout\",\"to\":10000,\"type\":\"share\"},\"v\":1,\"variants\":{\"a\":50,\"b\":50}}",
+      "id": "287c37261cf96c3b"
+    },
+    {
+      "salt": "checkout",
+      "variants": {
+        "a": 50,
+        "b": 50
+      },
+      "targeting": {
+        "type": "and",
+        "rules": [
+          {
+            "type": "attribute",
+            "attribute": "device",
+            "value": "phone"
+          },
+          {
+            "type": "share",
+            "salt": "checkout",
+            "from": 0,
+            "to": 5000
+          }
+        ]
+      },
+      "canonical": "{\"salt\":\"checkout\",\"targeting\":{\"rules\":[{\"attribute\":\"device\",\"type\":\"attribute\",\"value\":\"phone\"},{\"from\":0,\"salt\":\"checkout\",\"to\":5000,\"type\":\"share\"}],\"type\":\"and\"},\"v\":1,\"variants\":{\"a\":50,\"b\":50}}",
+      "id": "f712c5eb37f5adc5"
+    }
+  ],
   "eventIds": {
     "conversion": [
       {
